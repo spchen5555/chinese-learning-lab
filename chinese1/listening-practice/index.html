@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chinese 1 Listening Practice — Student Version</title>
+  <style>
+    :root { font-family: system-ui, sans-serif; color: #172d29; background: #eef6f2; }
+    body { margin: 0; }
+    main { max-width: 64rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+    h1 { max-width: 27ch; font-size: clamp(1.7rem, 4vw, 2.8rem); line-height: 1.12; }
+    .sections { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr)); gap: 1rem; align-items: start; }
+    section { background: white; border: 1px solid #ccded5; border-radius: 1rem; padding: 1.25rem; }
+    h2 { font-size: 1.15rem; margin: 0 0 .75rem; }
+    ol { list-style: none; margin: 0; padding: 0; }
+    li { display: flex; align-items: center; gap: .75rem; padding: .35rem 0; border-top: 1px solid #e3ebe6; }
+    li span { inline-size: 2ch; text-align: end; font-variant-numeric: tabular-nums; }
+    button { min-height: 44px; padding: .45rem .85rem; border: 1px solid #21614e; border-radius: .55rem; background: #fff; color: #174c3d; font: inherit; font-weight: 650; cursor: pointer; }
+    button:hover, button[data-playing] { background: #21614e; color: white; }
+    button:focus-visible { outline: 3px solid #1956a4; outline-offset: 3px; }
+    #status:empty { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Chinese 1 Listening Practice — Student Version</h1>
+    <div class="sections">
+      <section aria-labelledby="vocab">
+        <h2 id="vocab">I — Vocabulary and Phrases</h2>
+        <ol role="list">
+          <li><span aria-hidden="true">1</span><button type="button" aria-label="Play / Replay vocab 1" data-clip="audio/vocab-01.mp3">Play / Replay</button></li>
+          <li><span aria-hidden="true">2</span><button type="button" aria-label="Play / Replay vocab 2" data-clip="audio/vocab-02.mp3">Play / Replay</button></li>
+          <li><span aria-hidden="true">3</span><button type="button" aria-label="Play / Replay vocab 3" data-clip="audio/vocab-03.mp3">Play / Replay</button></li>
+          <li><span aria-hidden="true">4</span><button type="button" aria-label="Play / Replay vocab 4" data-clip="audio/vocab-04.mp3">Play / Replay</button></li>
+          <li><span aria-hidden="true">5</span><button type="button" aria-label="Play / Replay vocab 5" data-clip="audio/vocab-05.mp3">Play / Replay</button></li>
+          <li><span aria-hidden="true">6</span><button type="button" aria-label="Play / Replay vocab 6" data-clip="audio/vocab-06.mp3">Play / Replay</button></li>
+          <li><span aria-hidden="true">7</span><button type="button" aria-label="Play / Replay vocab 7" data-clip="audio/vocab-07.mp3">Play / Replay</button></li>
+          <li><span aria-hidden="true">8</span><button type="button" aria-label="Play / Replay vocab 8" data-clip="audio/vocab-08.mp3">Play / Replay</button></li>
+          <li><span aria-hidden="true">9</span><button type="button" aria-label="Play / Replay vocab 9" data-clip="audio/vocab-09.mp3">Play / Replay</button></li>
+          <li><span aria-hidden="true">10</span><button type="button" aria-label="Play / Replay vocab 10" data-clip="audio/vocab-10.mp3">Play / Replay</button></li>
+          <li><span aria-hidden="true">11</span><button type="button" aria-label="Play / Replay vocab 11" data-clip="audio/vocab-11.mp3">Play / Replay</button></li>
+          <li><span aria-hidden="true">12</span><button type="button" aria-label="Play / Replay vocab 12" data-clip="audio/vocab-12.mp3">Play / Replay</button></li>
+          <li><span aria-hidden="true">13</span><button type="button" aria-label="Play / Replay vocab 13" data-clip="audio/vocab-13.mp3">Play / Replay</button></li>
+          <li><span aria-hidden="true">14</span><button type="button" aria-label="Play / Replay vocab 14" data-clip="audio/vocab-14.mp3">Play / Replay</button></li>
+          <li><span aria-hidden="true">15</span><button type="button" aria-label="Play / Replay vocab 15" data-clip="audio/vocab-15.mp3">Play / Replay</button></li>
+        </ol>
+      </section>
+      <section aria-labelledby="sentence">
+        <h2 id="sentence">II — Sentences</h2>
+        <ol role="list">
+          <li><span aria-hidden="true">1</span><button type="button" aria-label="Play / Replay sentence 1" data-clip="audio/sentence-01.mp3">Play / Replay</button></li>
+          <li><span aria-hidden="true">2</span><button type="button" aria-label="Play / Replay sentence 2" data-clip="audio/sentence-02.mp3">Play / Replay</button></li>
+          <li><span aria-hidden="true">3</span><button type="button" aria-label="Play / Replay sentence 3" data-clip="audio/sentence-03.mp3">Play / Replay</button></li>
+          <li><span aria-hidden="true">4</span><button type="button" aria-label="Play / Replay sentence 4" data-clip="audio/sentence-04.mp3">Play / Replay</button></li>
+          <li><span aria-hidden="true">5</span><button type="button" aria-label="Play / Replay sentence 5" data-clip="audio/sentence-05.mp3">Play / Replay</button></li>
+        </ol>
+      </section>
+    </div>
+    <p id="status" role="status"></p>
+    <audio preload="none"></audio>
+  </main>
+  <script>
+    const player = document.querySelector("audio");
+    const status = document.querySelector("#status");
+    let activeButton;
+    let playRequest = 0;
+
+    function clearPlaying() {
+      activeButton?.removeAttribute("data-playing");
+    }
+
+    player.addEventListener("ended", clearPlaying);
+
+    for (const button of document.querySelectorAll("button[data-clip]")) {
+      button.addEventListener("click", async () => {
+        const request = ++playRequest;
+        player.pause();
+        clearPlaying();
+        status.textContent = "";
+        const clip = new URL(button.dataset.clip, document.baseURI).href;
+        if (player.src !== clip || player.error) player.src = clip;
+        player.currentTime = 0;
+        activeButton = button;
+        button.setAttribute("data-playing", "");
+
+        try {
+          await player.play();
+        } catch {
+          if (request === playRequest) {
+            clearPlaying();
+            status.textContent = "Audio could not play. Press Play / Replay to try again.";
+          }
+        }
+      });
+    }
+  </script>
+</body>
+</html>
