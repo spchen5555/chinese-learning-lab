@@ -1,0 +1,1 @@
+{"private":true,"scripts":{"test":"node --test tests/accounts-security.test.mjs"},"devDependencies":{"@electric-sql/pglite":"0.3.14"},"dependencies":{"@supabase/supabase-js":"2.120.0"}}
