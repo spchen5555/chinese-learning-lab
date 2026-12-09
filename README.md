@@ -16,9 +16,7 @@ This static site package uses the approved five-course homepage artwork and buil
 - Separate teacher display with Chinese script and English-key show/hide controls.
 - Course/library placeholders for future expansion without invented curriculum.
 
-## Important limitations
-- Browser localStorage is convenience storage, not secure authentication or a teacher submission system.
-- A separate teacher URL is not secure access control. Put teacher resources behind Google Classroom/Google Workspace/LMS authentication for real protection.
+## Important limitation
 - Browser text-to-speech varies by device and installed voices. Chrome/Edge with a zh-CN voice is recommended. The data structure can later point to teacher-recorded MP3 files.
 
 ## Publish for Google Classroom
