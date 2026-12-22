@@ -1,10 +1,10 @@
 const form = document.querySelector('#login');
 const access = document.querySelector('#unit-access');
-if(access && sessionStorage.getItem('cll:4h:unit2') !== 'signed-in'){
+if(access && sessionStorage.getItem('cll:4h:course') !== 'signed-in'){
  location.replace('chinese4h-login.html');
 } else if(access) {
  access.hidden = false;
- document.querySelector('#signout').addEventListener('click', () => sessionStorage.removeItem('cll:4h:unit2'));
+ document.querySelector('#signout').addEventListener('click', () => sessionStorage.removeItem('cll:4h:course'));
 }
 if(form) form.addEventListener('submit', async event => {
  event.preventDefault();
@@ -27,7 +27,7 @@ if(form) form.addEventListener('submit', async event => {
    status.textContent = 'Sign-in unsuccessful. Check your code and PIN or ask your teacher for help.';
    return;
   }
-  sessionStorage.setItem('cll:4h:unit2','signed-in');
+  sessionStorage.setItem('cll:4h:course','signed-in');
   location.assign('chinese4h.html');
  } catch {
   status.textContent = 'Sign-in is temporarily unavailable. Please try again later.';
