@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chinese 4 Honors – Unit 2 | 中文学习工作室 · Chinese Learning Lab</title>
+<link rel="stylesheet" href="../assets/css/chinese4h-login.css">
+<script defer src="../assets/js/chinese4h-config.js"></script><script defer src="../assets/js/chinese4h-login.js"></script>
+</head><body><main class="panel">
+<a class="brand" href="../index.html">中文学习工作室 · Chinese Learning Lab</a>
+<p class="welcome" lang="zh-Hans">欢迎</p>
+<h1>Chinese 4 Honors <span>— Unit 2</span></h1>
+<p>Enter your student code and personal PIN to continue.</p>
+<form id="login" method="post">
+<label for="code">Student code</label><input id="code" placeholder="Example: 4H-01" maxlength="5" required autocomplete="username" autocapitalize="characters" spellcheck="false">
+<label for="pin">Personal PIN</label><input id="pin" type="password" placeholder="6 digits" required minlength="6" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" autocomplete="current-password">
+<button type="submit">Enter Learning Lab</button>
+<p id="status" role="status" aria-live="polite"></p>
+</form>
+<a href="../index.html">Choose another course</a>
+</main></body></html>
