@@ -1,38 +1,97 @@
-const form = document.querySelector('#login');
+const config = window.CLL_CONFIG;
+const status = document.querySelector('#status');
 const access = document.querySelector('#unit-access');
-if(access && sessionStorage.getItem('cll:4h:course') !== 'signed-in'){
- location.replace('chinese4h-login.html');
-} else if(access) {
- access.hidden = false;
- document.querySelector('#signout').addEventListener('click', () => sessionStorage.removeItem('cll:4h:course'));
+if (access) {
+  if (sessionStorage.getItem('cll:4h:course') !== 'signed-in') location.replace('chinese4h-login.html');
+  else access.hidden = false;
+  document.querySelector('#signout').addEventListener('click', () => sessionStorage.removeItem('cll:4h:course'));
 }
-if(form) form.addEventListener('submit', async event => {
- event.preventDefault();
- const button = form.querySelector('button');
- const status = document.querySelector('#status');
- const pin = document.querySelector('#pin');
- const code = document.querySelector('#code').value.trim().toUpperCase();
- button.disabled = true;
- status.textContent = 'Checking your sign-in…';
- try {
-  const {supabaseUrl,publishableKey} = window.CLL_CONFIG;
-  const response = await fetch(supabaseUrl + '/rest/v1/rpc/chinese4h_check_pin', {
-   method: 'POST',
-   headers: {apikey: publishableKey, 'Content-Type': 'application/json'},
-   body: JSON.stringify({p_code: code, p_pin: pin.value}),
-   signal: AbortSignal.timeout(12000)
+const value = id => document.getElementById(id).value;
+async function request(route, data, secret) {
+  if (!config?.apiUrl) throw Error('The Learning Lab sign-in service has not been activated yet.');
+  const headers = {'Content-Type':'application/json'};
+  if (secret) headers.Authorization = 'Bearer ' + secret;
+  const response = await fetch(new URL(route,config.apiUrl),{
+    method:'POST', headers, body:JSON.stringify(data), signal:AbortSignal.timeout(12000)
   });
-  if(!response.ok) throw new Error('Service unavailable');
-  if(await response.json() !== true){
-   status.textContent = 'Sign-in unsuccessful. Check your code and PIN or ask your teacher for help.';
-   return;
-  }
+  const result = await response.json();
+  if (!response.ok) throw Error(result.error || 'The service is temporarily unavailable.');
+  return result;
+}
+function handle(id, action) {
+  const form = document.getElementById(id);
+  if (form) form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = form.querySelector('button');
+    button.disabled = true;
+    status.textContent = 'Working…';
+    try { await action(form); }
+    catch (error) {status.textContent = error.message;}
+    finally {button.disabled = false; for (const field of form.querySelectorAll('input[type=password]')) field.value = '';}
+  });
+}
+const studentCode = id => value(id).trim().toUpperCase();
+handle('login', async () => {
+  await request('/sign-in',{code:studentCode('code'),pin:value('pin')});
   sessionStorage.setItem('cll:4h:course','signed-in');
   location.assign('chinese4h.html');
- } catch {
-  status.textContent = 'Sign-in is temporarily unavailable. Please try again later.';
- } finally {
-  pin.value = '';
-  button.disabled = false;
- }
 });
+handle('change-pin', async () => {
+  await request('/change-pin',{code:studentCode('resetCode'),pin:value('resetPin'),newPin:value('newPin')});
+  status.textContent = 'PIN updated. Use your new PIN to sign in.';
+});
+let teacherSecret;
+function field(parent, label, type) {
+  const wrapper = document.createElement('label');
+  wrapper.textContent = label;
+  const input = document.createElement('input');
+  input.type = type;
+  wrapper.append(input);
+  parent.append(wrapper);
+  return input;
+}
+async function showRoster() {
+  const {roster} = await request('/roster',{},teacherSecret);
+  const container = document.querySelector('#roster-entries');
+  container.replaceChildren();
+  for (const row of roster) {
+    const form = document.createElement('form');
+    const heading = document.createElement('h2');
+    heading.textContent = row.code;
+    const count = document.createElement('p');
+    count.textContent = row.sign_in_count + ' sign-ins · ' + (row.last_sign_in ? 'Last sign-in ' + new Date(row.last_sign_in).toLocaleString() : 'No sign-ins yet');
+    form.append(heading,count);
+    const label = field(form,'Roster label','text');
+    label.value = row.label || '';
+    label.maxLength = 60;
+    const pin = field(form,'New PIN (leave blank to keep current PIN)','password');
+    pin.inputMode = 'numeric';
+    pin.pattern = '[0-9]{6}';
+    pin.maxLength = 6;
+    const enabled = field(form,'Enabled','checkbox');
+    enabled.checked = Boolean(row.enabled);
+    const save = document.createElement('button');
+    save.textContent = 'Save ' + row.code;
+    const feedback = document.createElement('p');
+    feedback.setAttribute('role','status');
+    form.append(save,feedback);
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      save.disabled = true;
+      try {
+        await request('/issue',{code:row.code,label:label.value,pin:pin.value,enabled:enabled.checked},teacherSecret);
+        feedback.textContent = row.code + ' saved.';
+        pin.value = '';
+      } catch (error) {feedback.textContent = error.message;}
+      finally {save.disabled = false;}
+    });
+    container.append(form);
+  }
+  document.querySelector('#roster').hidden = false;
+  status.textContent = 'Roster loaded.';
+}
+handle('teacher-login', async () => {
+  teacherSecret = value('teacherSecret');
+  try {await showRoster();} catch(error) {teacherSecret = undefined; throw error;}
+});
+document.querySelector('#refresh-roster')?.addEventListener('click', () => showRoster().catch(error => {status.textContent=error.message;}));
