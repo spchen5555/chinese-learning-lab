@@ -1,0 +1,5 @@
+# Chinese 4 Honors roster
+
+Deploy the Worker and D1 database from the backend directory using Cloudflare Wrangler. Create the database with `npx wrangler d1 create chinese4h-roster` and paste its ID in wrangler.toml. Run `npx wrangler d1 execute chinese4h-roster --remote --file=schema.sql`. Set `TEACHER_SECRET` and `PIN_SECRET` with `npx wrangler secret put`, using separately generated random secrets of at least 32 characters, kept outside GitHub. Preserve PIN_SECRET after activation because replacing it invalidates issued PINs. Deploy with `npx wrangler deploy` and set apiUrl in assets/js/chinese4h-config.js to the returned HTTPS origin.
+
+Open the Teacher roster link and use TEACHER_SECRET to manage slots 4H-01 through 4H-20. Assign a six-digit PIN and enable each slot before handing it out. Students change a PIN using their current PIN. Replace forgotten PINs through the same teacher form. The roster shows successful sign-ins and their latest timestamp from all devices. The unit picker is for public practice materials. Student PINs protect the shared sign-in workflow and do not protect the static GitHub Pages content.
