@@ -1,0 +1,8 @@
+name = "chinese4h-roster"
+main = "src/index.mjs"
+compatibility_date = "2025-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "chinese4h-roster"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
