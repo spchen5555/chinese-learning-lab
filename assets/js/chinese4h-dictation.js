@@ -10,7 +10,7 @@ items.addEventListener('click', async event => {
 
   const currentRequest = ++playRequest;
   const speed = button.parentElement.querySelector('select');
-  const source = new URL('../assets/audio/chinese4h-unit3-q2-set1a/' + button.dataset.clip + '.mp3', location.href).href;
+  const source = new URL('../assets/audio/chinese4h-unit3-q2-set1a/' + button.dataset.clip + '.mp3?v=2', location.href).href;
   feedback.textContent = '';
   dictationAudio.pause();
   if (dictationAudio.src !== source) dictationAudio.src = source;
