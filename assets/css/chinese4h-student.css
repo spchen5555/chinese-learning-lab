@@ -1,0 +1,180 @@
+/* Chinese 4 Honors student pages */
+.student-page {
+  --ink: #102b3d;
+  --navy: #0a2233;
+  --gold: #e2b253;
+  --line: #d2ae71;
+  --paper: #fff8e8;
+  --red: #8c341e;
+  --art: url("../img/homepage-approved.png");
+  min-height: 100vh;
+  padding: clamp(14px, 4vw, 56px);
+  color: var(--ink);
+  background: radial-gradient(ellipse at top, #24495b, var(--navy) 72%);
+}
+.student-page .panel {
+  position: relative;
+  max-width: 960px;
+  padding: clamp(20px, 5vw, 48px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: linear-gradient(145deg, #fffdf5, var(--paper));
+  box-shadow: 0 22px 58px #040f18a6;
+}
+.student-page .brand {
+  display: inline-block;
+  margin-bottom: 14px;
+  color: #633517;
+  font: 700 clamp(1rem, 2.5vw, 1.23rem)/1.45 Georgia, serif;
+}
+.student-page h1, .student-page h2, .student-page summary {
+  font-family: Georgia, "Times New Roman", serif;
+}
+.student-page h1 {
+  font-size: clamp(2rem, 5vw, 3.35rem);
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.student-page h2 { font-size: 1.4rem; }
+.student-page a { color: #174b63; text-underline-offset: .22em; }
+.student-page :is(a, button, input, select, summary):focus-visible {
+  outline: 3px solid #8c341e;
+  outline-offset: 4px;
+}
+.student-page input, .student-page select {
+  background: #fffdf6;
+  color: var(--ink);
+  border: 1px solid #9b825b;
+  border-radius: 8px;
+}
+.student-page button, .student-page .unit-link {
+  border: 1px solid #bf923d;
+  border-radius: 8px;
+  background: var(--navy);
+  color: #fff8e8;
+}
+.student-page :is(button, .unit-link):hover {
+  background: #17475a;
+}
+.course-art {
+  height: clamp(105px, 20vw, 210px);
+  margin-bottom: clamp(18px, 4vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #214856 var(--art) center 49% / cover no-repeat;
+}
+.login-page .panel {
+  max-width: 1020px;
+}
+.login-page .welcome {
+  color: var(--red);
+  font-size: 1.35rem;
+  margin-top: 0;
+}
+.login-page .login-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 20px;
+}
+.login-page details {
+  padding: 12px 15px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fffaf0;
+}
+.login-page summary { font-weight: 700; cursor: pointer; }
+@media (min-width: 820px) {
+  .login-page .panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, .9fr);
+    align-items: start;
+    gap: 34px;
+  }
+  .login-page .course-art {
+    grid-column: 2;
+    grid-row: 1;
+    height: 100%;
+    min-height: 500px;
+    margin: 0;
+    background-position: 77% 47%;
+    background-size: auto 185%;
+  }
+  .login-page .login-content { grid-column: 1; grid-row: 1; }
+}
+.student-page .course-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5em 1.1em;
+  margin-block: 1em;
+}
+.student-page .unit-link {
+  display: inline-block;
+  min-width: min(100%, 230px);
+  padding: 14px 20px;
+  margin: 0 0 16px;
+  text-decoration: none;
+}
+.student-page .skills-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-block: 22px;
+}
+.unit-page .unit-section {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fffaf0;
+}
+.unit-page .unit-section:first-child { grid-column: 1 / -1; }
+.unit-section > summary {
+  padding: 12px 17px;
+  background: var(--navy);
+  color: #fff3d3;
+  font-size: 1.23rem;
+  font-weight: 700;
+}
+.unit-section:nth-child(2) > summary { background: #722d24; }
+.unit-section:nth-child(3) > summary { background: #244c42; }
+.unit-section:nth-child(4) > summary { background: #553650; }
+.unit-section > summary:focus-visible { outline-offset: -5px; outline-color: #ffda83; }
+.unit-section > p, .unit-section > .vocabulary-set { margin: 13px 16px; }
+.unit-page .vocabulary-set {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f8e9cd;
+}
+.vocabulary-set summary { font-weight: 700; cursor: pointer; }
+.vocabulary-set ol { padding-inline-start: 1.5em; }
+.vocabulary-set li + li { margin-block-start: .55em; }
+.dictation-page h1 { margin-bottom: 22px; }
+.dictation-page #dictation-items {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding-left: 0;
+  list-style-position: inside;
+}
+.dictation-page #dictation-items > li {
+  margin: 0;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fffaf0;
+}
+.dictation-page li::marker { color: var(--red); font-weight: 800; }
+.dictation-page .item-controls { display: inline-flex; vertical-align: middle; max-width: 100%; }
+.dictation-page .item-controls button { font-size: .94rem; }
+.dictation-page .item-controls label { font-size: .9rem; }
+@media (max-width: 720px) {
+  .dictation-page #dictation-items { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+  .student-page .skills-grid { grid-template-columns: 1fr; }
+  .dictation-page .item-controls { display: flex; margin-top: .35em; }
+}

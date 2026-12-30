@@ -5,49 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chinese 4 Honors – Unit 3 | 中文学习工作室 · Chinese Learning Lab</title>
   <link rel="stylesheet" href="../assets/css/chinese4h-login.css">
+<link rel="stylesheet" href="../assets/css/chinese4h-student.css">
   <script defer src="../assets/js/chinese4h-config.js"></script>
   <script defer src="../assets/js/chinese4h-login.js"></script>
-  <style>
-    .unit-section {
-      border: 1px solid #c2cde0;
-      border-radius: 14px;
-      margin-block: 12px;
-      padding: 14px 18px;
-    }
-    .unit-section > summary {
-      font-size: 1.2rem;
-      font-weight: 750;
-    }
-    .unit-section p {
-      margin-block: 8px;
-    }
-    .vocabulary-set {
-      background: #edf2fb;
-      border-radius: 10px;
-      margin-block: 8px;
-      padding: 10px 14px;
-    }
-    summary {
-      cursor: pointer;
-      font-weight: 700;
-    }
-    summary:focus-visible {
-      outline: 3px solid #5076cf;
-      outline-offset: 4px;
-    }
-    .vocabulary-set ol {
-      padding-inline-start: 1.5em;
-    }
-    .vocabulary-set li + li {
-      margin-block-start: 6px;
-    }
-  </style>
 </head>
-<body>
+<body class="student-page unit-page">
 <main class="panel" id="unit-access" hidden>
   <a class="brand" href="../index.html">中文学习工作室 · Chinese Learning Lab</a>
+  <div class="course-art" aria-hidden="true"></div>
   <h1>Chinese 4 Honors — Unit 3</h1>
-  <p><a href="chinese4h.html">Choose a unit</a></p>
+  <nav class="course-actions" aria-label="Course navigation">
+    <a href="chinese4h.html">Choose a unit</a>
+    <a id="signout" href="chinese4h-login.html">Sign out</a>
+  </nav>
+  <div class="skills-grid">
   <details class="unit-section" open>
     <summary>Listening</summary>
     <p>Choose a vocabulary set.</p>
@@ -86,7 +57,7 @@
     <summary>Writing</summary>
     <p>Coming soon.</p>
   </details>
-  <a id="signout" href="chinese4h-login.html">Sign out</a>
+  </div>
 </main>
 </body>
 </html>
