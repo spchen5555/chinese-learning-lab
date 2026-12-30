@@ -1,0 +1,225 @@
+{
+  "id": "jikou",
+  "title": "吃什么？",
+  "request_sha256": "c936ef95509eedd5d652e8e071c3c54405a799983e3f2aad86cce9676fe89015",
+  "dialogue": [
+    {
+      "text": "你想吃什么？",
+      "speaker": "female",
+      "file": "line-01.mp3",
+      "duration": 1.207438
+    },
+    {
+      "text": "随便。",
+      "speaker": "male",
+      "file": "line-02.mp3",
+      "duration": 0.928798
+    },
+    {
+      "text": "有什么忌口吗？",
+      "speaker": "female",
+      "file": "line-03.mp3",
+      "duration": 1.346757
+    },
+    {
+      "text": "有很多。",
+      "speaker": "male",
+      "file": "line-04.mp3",
+      "duration": 1.114558
+    },
+    {
+      "text": "吃火锅。",
+      "speaker": "female",
+      "file": "line-05.mp3",
+      "duration": 1.021678
+    },
+    {
+      "text": "烫。",
+      "speaker": "male",
+      "file": "line-06.mp3",
+      "duration": 0.743039
+    },
+    {
+      "text": "烤肉。",
+      "speaker": "female",
+      "file": "line-07.mp3",
+      "duration": 0.975238
+    },
+    {
+      "text": "味儿。",
+      "speaker": "male",
+      "file": "line-08.mp3",
+      "duration": 0.882358
+    },
+    {
+      "text": "川菜。",
+      "speaker": "female",
+      "file": "line-09.mp3",
+      "duration": 1.021678
+    },
+    {
+      "text": "辣。",
+      "speaker": "male",
+      "file": "line-10.mp3",
+      "duration": 0.789478
+    },
+    {
+      "text": "看你想吃什么？",
+      "speaker": "male",
+      "file": "line-11.mp3",
+      "duration": 1.300317
+    },
+    {
+      "text": "我都可以，我没有那么多忌口。你想吃什么？",
+      "speaker": "female",
+      "file": "line-12.mp3",
+      "duration": 3.854512
+    },
+    {
+      "text": "随便。",
+      "speaker": "male",
+      "file": "line-13.mp3",
+      "duration": 0.928798
+    }
+  ],
+  "words": [
+    {
+      "text": "你",
+      "speaker": "female",
+      "file": "word-01.mp3",
+      "duration": 0.696599
+    },
+    {
+      "text": "想",
+      "speaker": "female",
+      "file": "word-02.mp3",
+      "duration": 0.789478
+    },
+    {
+      "text": "吃",
+      "speaker": "female",
+      "file": "word-03.mp3",
+      "duration": 0.696599
+    },
+    {
+      "text": "什么",
+      "speaker": "female",
+      "file": "word-04.mp3",
+      "duration": 0.835918
+    },
+    {
+      "text": "随便",
+      "speaker": "female",
+      "file": "word-05.mp3",
+      "duration": 0.882358
+    },
+    {
+      "text": "有",
+      "speaker": "female",
+      "file": "word-06.mp3",
+      "duration": 0.650159
+    },
+    {
+      "text": "忌口",
+      "speaker": "female",
+      "file": "word-07.mp3",
+      "duration": 0.835918
+    },
+    {
+      "text": "吗",
+      "speaker": "female",
+      "file": "word-08.mp3",
+      "duration": 0.650159
+    },
+    {
+      "text": "很",
+      "speaker": "female",
+      "file": "word-09.mp3",
+      "duration": 0.789478
+    },
+    {
+      "text": "多",
+      "speaker": "female",
+      "file": "word-10.mp3",
+      "duration": 0.789478
+    },
+    {
+      "text": "火锅",
+      "speaker": "female",
+      "file": "word-11.mp3",
+      "duration": 0.882358
+    },
+    {
+      "text": "烫",
+      "speaker": "female",
+      "file": "word-12.mp3",
+      "duration": 0.835918
+    },
+    {
+      "text": "烤肉",
+      "speaker": "female",
+      "file": "word-13.mp3",
+      "duration": 0.928798
+    },
+    {
+      "text": "味儿",
+      "speaker": "female",
+      "file": "word-14.mp3",
+      "duration": 0.882358
+    },
+    {
+      "text": "川菜",
+      "speaker": "female",
+      "file": "word-15.mp3",
+      "duration": 0.975238
+    },
+    {
+      "text": "辣",
+      "speaker": "female",
+      "file": "word-16.mp3",
+      "duration": 0.696599
+    },
+    {
+      "text": "看",
+      "speaker": "female",
+      "file": "word-17.mp3",
+      "duration": 0.743039
+    },
+    {
+      "text": "我",
+      "speaker": "female",
+      "file": "word-18.mp3",
+      "duration": 0.650159
+    },
+    {
+      "text": "都",
+      "speaker": "female",
+      "file": "word-19.mp3",
+      "duration": 0.650159
+    },
+    {
+      "text": "可以",
+      "speaker": "female",
+      "file": "word-20.mp3",
+      "duration": 0.882358
+    },
+    {
+      "text": "没有",
+      "speaker": "female",
+      "file": "word-21.mp3",
+      "duration": 0.835918
+    },
+    {
+      "text": "那么",
+      "speaker": "female",
+      "file": "word-22.mp3",
+      "duration": 0.743039
+    },
+    {
+      "text": "过敏",
+      "speaker": "female",
+      "file": "word-23.mp3",
+      "duration": 0.835918
+    }
+  ]
+}
