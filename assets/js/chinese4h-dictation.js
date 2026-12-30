@@ -10,7 +10,7 @@ items.addEventListener('click', async event => {
 
   const currentRequest = ++playRequest;
   const speed = button.parentElement.querySelector('select');
-  const directory = items.dataset.audioDirectory || '../assets/audio/chinese4h-unit3-q2-set1a/';
+  const directory = button.dataset.audioDirectory || items.dataset.audioDirectory || '../assets/audio/chinese4h-unit3-q2-set1a/';
   const source = new URL(directory + button.dataset.clip + '.mp3?v=3', location.href).href;
   feedback.textContent = '';
   dictationAudio.pause();
