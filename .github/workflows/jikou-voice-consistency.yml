@@ -1,0 +1,72 @@
+name: Jikou dialogue voice consistency
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/jikou-voice-consistency.yml'
+permissions:
+  contents: read
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensure ffmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+      - name: Generate each speaker in a continuous take
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os, json, pathlib, urllib.request, base64, subprocess, math
+          d=json.loads(pathlib.Path("audio-requests/jikou.json").read_text())
+          key=os.environ["ELEVENLABS_API_KEY"]
+          if not key: raise SystemExit("Missing API key")
+          out=pathlib.Path("consistent-jikou")
+          out.mkdir(exist_ok=True)
+          result=[]
+          for speaker in ["female","male"]:
+              items=[(i+1,l["text"]) for i,l in enumerate(d["dialogue"]) if l["speaker"]==speaker]
+              text="\n\n".join(t for _,t in items)
+              voice=d["voices"][speaker]
+              payload={"text":text,"model_id":"eleven_multilingual_v2","voice_settings":{"stability":0.85,"similarity_boost":0.9,"style":0,"use_speaker_boost":True},"seed":20261229}
+              url="https://api.elevenlabs.io/v1/text-to-speech/"+voice+"/with-timestamps?output_format=mp3_44100_128"
+              req=urllib.request.Request(url,data=json.dumps(payload).encode(),headers={"xi-api-key":key,"Content-Type":"application/json","Accept":"application/json"},method="POST")
+              with urllib.request.urlopen(req,timeout=90) as res:
+                  j=json.load(res)
+              a=j["alignment"]
+              if a is None: raise SystemExit("No alignment for "+speaker)
+              chars=a["characters"]
+              aligned="".join(chars)
+              starts=a["character_start_times_seconds"]
+              ends=a["character_end_times_seconds"]
+              source=out/(speaker+"-take.mp3")
+              source.write_bytes(base64.b64decode(j["audio_base64"]))
+              (out/(speaker+"-alignment.json")).write_text(json.dumps(a,ensure_ascii=False),encoding="utf-8")
+              cursor=0
+              for index,t in items:
+                  pos=aligned.find(t,cursor)
+                  if pos<0: raise SystemExit("Cannot align line "+str(index))
+                  last=pos+len(t)-1
+                  if len(chars)!=len(aligned): raise SystemExit("Unexpected alignment format")
+                  start=max(0,starts[pos]-0.045)
+                  end=ends[last]+0.08
+                  if end<=start: raise SystemExit("Invalid duration")
+                  name=f"line-{index:02d}.mp3"
+                  subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-i",str(source),"-ss",str(start),"-t",str(end-start),"-ac","1","-ar","44100","-codec:a","libmp3lame","-b:a","128k",str(out/name)],check=True)
+                  result.append({"line":index,"speaker":speaker,"text":t,"file":name,"start":start,"end":end})
+                  cursor=last+1
+                  print("Aligned",index,speaker,round(start,3),round(end,3))
+          (out/"manifest.json").write_text(json.dumps(sorted(result,key=lambda x:x["line"]),ensure_ascii=False,indent=2),encoding="utf-8")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jikou-consistent-voices
+          path: consistent-jikou/
+          if-no-files-found: error
