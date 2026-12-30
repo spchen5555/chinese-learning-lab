@@ -1,0 +1,90 @@
+name: ElevenLabs audio generation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'audio-requests/*.json'
+      - '.github/workflows/elevenlabs-audio.yml'
+
+permissions:
+  contents: write
+concurrency:
+  group: elevenlabs-audio
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Generate MP3 files
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, re, subprocess, urllib.request, urllib.error, wave, time
+          key = os.environ.get("ELEVENLABS_API_KEY", "")
+          if not key:
+              raise SystemExit("Missing repository secret ELEVENLABS_API_KEY.")
+          root = pathlib.Path("assets/audio/elevenlabs")
+          for request in sorted(pathlib.Path("audio-requests").glob("*.json")):
+              raw = request.read_bytes()
+              data = json.loads(raw)
+              lesson = data["id"]
+              if not re.fullmatch(r"[a-z0-9-]{1,60}", lesson):
+                  raise SystemExit("Invalid lesson ID")
+              digest = hashlib.sha256(raw).hexdigest()
+              dest = root / lesson
+              index = dest / "manifest.json"
+              if index.exists():
+                  old = json.loads(index.read_text())
+                  if old.get("request_sha256") == digest and all((dest / x["file"]).is_file() for x in old["dialogue"] + old["words"]):
+                      print("Already generated:", lesson)
+                      continue
+              dest.mkdir(parents=True, exist_ok=True)
+              model = data.get("model_id", "eleven_multilingual_v2")
+              def generate(text, speaker, name):
+                  voice = data["voices"][speaker]
+                  if not re.fullmatch(r"[A-Za-z0-9]{20}", voice):
+                      raise SystemExit("Invalid voice ID")
+                  body = json.dumps({"text": text, "model_id": model}).encode()
+                  url = "https://api.elevenlabs.io/v1/text-to-speech/" + voice + "?output_format=mp3_44100_128"
+                  req = urllib.request.Request(url, data=body, headers={"xi-api-key":key,"Content-Type":"application/json","Accept":"audio/mpeg"}, method="POST")
+                  try:
+                      with urllib.request.urlopen(req, timeout=90) as response:
+                          audio = response.read()
+                          if not response.headers.get("Content-Type","").startswith("audio/") or len(audio) < 100:
+                              raise RuntimeError("Unexpected audio response")
+                  except urllib.error.HTTPError as e:
+                      raise SystemExit("ElevenLabs API returned HTTP " + str(e.code) + " for " + name + ". Check API key permissions, voice access and credits.")
+                  (dest / name).write_bytes(audio)
+                  duration = float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",str(dest / name)]).decode().strip())
+                  print("Generated", lesson, name, round(duration,2), "seconds")
+                  return {"text":text,"speaker":speaker,"file":name,"duration":duration}
+              dialogue = [generate(line["text"],line["speaker"],f"line-{i:02d}.mp3") for i,line in enumerate(data["dialogue"],1)]
+              words = [generate(word,"female",f"word-{i:02d}.mp3") for i,word in enumerate(data.get("words",[]),1)]
+              index.write_text(json.dumps({"id":lesson,"title":data["title"],"request_sha256":digest,"dialogue":dialogue,"words":words},ensure_ascii=False,indent=2)+"\n", encoding="utf-8")
+          PY
+      - name: Save audio artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: elevenlabs-audio
+          path: assets/audio/elevenlabs/
+          if-no-files-found: error
+      - name: Commit generated audio
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- assets/audio/elevenlabs/
+          if git diff --cached --quiet; then
+            echo "No audio changes."
+          else
+            git commit -m "Generate ElevenLabs lesson audio"
+            git push origin HEAD:main
+          fi
