@@ -1,0 +1,88 @@
+{
+  "id": "jikou",
+  "title": "吃什么？",
+  "voices": {
+    "female": "8RCmdqih4CKjJ7Bd3ZxT",
+    "male": "j2FxFb20sd3xlm2pRaM5"
+  },
+  "model_id": "eleven_multilingual_v2",
+  "dialogue": [
+    {
+      "speaker": "female",
+      "text": "你想吃什么？"
+    },
+    {
+      "speaker": "male",
+      "text": "随便。"
+    },
+    {
+      "speaker": "female",
+      "text": "有什么忌口吗？"
+    },
+    {
+      "speaker": "male",
+      "text": "有很多。"
+    },
+    {
+      "speaker": "female",
+      "text": "吃火锅。"
+    },
+    {
+      "speaker": "male",
+      "text": "烫。"
+    },
+    {
+      "speaker": "female",
+      "text": "烤肉。"
+    },
+    {
+      "speaker": "male",
+      "text": "味儿。"
+    },
+    {
+      "speaker": "female",
+      "text": "川菜。"
+    },
+    {
+      "speaker": "male",
+      "text": "辣。"
+    },
+    {
+      "speaker": "male",
+      "text": "看你想吃什么？"
+    },
+    {
+      "speaker": "female",
+      "text": "我都可以，我没有那么多忌口。你想吃什么？"
+    },
+    {
+      "speaker": "male",
+      "text": "随便。"
+    }
+  ],
+  "words": [
+    "你",
+    "想",
+    "吃",
+    "什么",
+    "随便",
+    "有",
+    "忌口",
+    "吗",
+    "很",
+    "多",
+    "火锅",
+    "烫",
+    "烤肉",
+    "味儿",
+    "川菜",
+    "辣",
+    "看",
+    "我",
+    "都",
+    "可以",
+    "没有",
+    "那么",
+    "过敏"
+  ]
+}
