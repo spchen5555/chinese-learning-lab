@@ -1,0 +1,213 @@
+name: Refine Chef Part 3 pronunciation and final three line volume
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/chef-part3-targeted-audio.yml'
+permissions:
+  contents: write
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensure ffmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+      - name: Regenerate five targeted sentences with Ladaisy
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import urllib.request,json,base64,pathlib,os,difflib,hashlib,subprocess,array,math,sys,unicodedata,statistics,re
+          request=json.loads(pathlib.Path(".github/reading-data/chef-story.json").read_text())
+          voice=request["voice"];model="eleven_flash_v2_5";rate=44100;target_rate=3.10
+          def decode(raw):
+              return subprocess.check_output(["ffmpeg","-v","error","-i","-","-f","s16le","-ac","1","-ar",str(rate),"-"],input=raw)
+          def samples(raw):
+              a=array.array("h");a.frombytes(raw)
+              if sys.byteorder!="little":a.byteswap()
+              return a
+          def encode(a):
+              if sys.byteorder!="little":a.byteswap()
+              return a.tobytes()
+          def contour_score(samples,a,b,tone):
+              # 8.82 kHz downsample, normalized autocorrelation over 35 ms frames.
+              pitches=[];step=5;sr=rate/step;win=round(sr*.035)
+              for frac in (.20,.32,.44,.56,.68,.80):
+                  mid=round((a+(b-a)*frac)*rate)
+                  left=mid-(win*step)//2
+                  if left<0 or left+win*step>len(samples):continue
+                  x=[float(v) for v in samples[left:left+win*step:step]]
+                  mu=sum(x)/len(x);x=[v-mu for v in x]
+                  energy=sum(v*v for v in x)/len(x)
+                  if energy<10000:continue
+                  scores=[]
+                  for lag in range(round(sr/440),round(sr/110)+1):
+                      aa=x[:-lag];bb=x[lag:]
+                      den=math.sqrt(sum(v*v for v in aa)*sum(v*v for v in bb))
+                      scores.append((sum(u*v for u,v in zip(aa,bb))/den if den else 0,lag))
+                  best=max(v for v,_ in scores)
+                  if best<.65:continue
+                  peaks=[(v,l) for k,(v,l) in enumerate(scores) if 0<k<len(scores)-1 and v>=scores[k-1][0] and v>=scores[k+1][0] and v>=best-.05]
+                  lag=min(l for _,l in peaks) if peaks else max(scores)[1]
+                  pitches.append(sr/lag)
+              if len(pitches)<4:return None
+              logs=[12*math.log2(p) for p in pitches]
+              change=sum(logs[-2:])/2-sum(logs[:2])/2
+              if tone==1:return -abs(change)*.35
+              if tone==2:return max(-4,min(4,change))*.55
+              if tone==4:return max(-4,min(4,-change))*.55
+              # Low/third tones are context dependent; do not penalize natural sandhi.
+              return None
+          # Synthesis-only homophone for the rare name; display stays 广坦.
+          # Both underlying syllables are third tones; the first naturally rises before the second.
+          def spoken(line):
+              return line.replace("广坦","广毯").replace("Remi","Rémi")
+          def plain(s):
+              return "".join("".join(c for c in unicodedata.normalize("NFD",x) if not unicodedata.combining(c)) or x for x in s)
+          def align(data,passage):
+              a=data["alignment"];actual="".join(a["characters"]);mapping={}
+              for b in difflib.SequenceMatcher(None,plain(passage),plain(actual),autojunk=False).get_matching_blocks():
+                  for j in range(b.size):mapping[b.a+j]=b.b+j
+              if any(i not in mapping for i,c in enumerate(passage) if c.isalnum()):raise ValueError("Unaligned speech")
+              return a["character_start_times_seconds"],a["character_end_times_seconds"],mapping
+          out=pathlib.Path("assets/audio/chinese4h/unit3/chef/part3")
+          old=json.loads((out/"alignment.json").read_text())
+          lines=request["parts"][2]
+          if lines!=old["lines"] or old["voice_id"]!=voice:raise ValueError("Unexpected previous reading or voice")
+          original=decode((out/"reading.mp3").read_bytes())
+          output=bytearray();result=[];bounds=[];stats=[];diagnostics=[]
+          targets={1:{"没想到":.95,"店员":.66,"豆浆":.72,"油条":.72,"已经":.65,"卖完":.75,"卖":.36},2:{"Remi":.60,"又":.30,"饿":.34,"生气":.68},5:{"Remi":.60,"不想听":.95},6:{"Remi":.60,"又":.30,"饿":.34,"生气":.68},7:{"Remi":.60,"越跑越快":1.35}}
+          checks={1:{"没":2,"到":4,"店":4,"员":2,"豆":4,"浆":1,"油":2,"条":2,"经":1,"卖":4,"完":2},2:{"又":4,"饿":4,"生":1,"气":4},5:{"听":1,"不":4},6:{"又":4,"饿":4,"生":1,"气":4},7:{"越":4,"快":4}}
+          def process(raw,filters):
+              return subprocess.check_output(["ffmpeg","-v","error","-f","s16le","-ar",str(rate),"-ac","1","-i","-","-af",filters,"-f","s16le","-ar",str(rate),"-ac","1","-"],input=raw)
+          def loudness(raw):
+              p=subprocess.run(["ffmpeg","-hide_banner","-f","s16le","-ar",str(rate),"-ac","1","-i","-","-af","loudnorm=I=-20:TP=-1:LRA=7:print_format=json","-f","null","-"],input=raw,stdout=subprocess.PIPE,stderr=subprocess.PIPE,check=True)
+              m=re.search(r'\{\s*"input_i"[\s\S]*?\}',p.stderr.decode(errors="replace"))
+              if not m:raise ValueError("Loudness measurement unavailable")
+              d=json.loads(m.group());return float(d["input_i"]),float(d["input_tp"])
+          reference_levels=[]
+          for j in (0,3,4):
+              left,right=old["sentence_bounds"][j]
+              ref=original[2*round(left*rate):2*round(right*rate)]
+              level,_=loudness(ref)
+              if math.isfinite(level):reference_levels.append(level)
+          if not reference_levels:raise ValueError("No reference loudness")
+          reference_lufs=statistics.median(reference_levels)
+          print("Reference integrated loudness:",reference_lufs,reference_levels)
+          def evaluate(data,text,line,i):
+              starts,ends,mapping=align(data,text)
+              raw=decode(base64.b64decode(data["audio_base64"]))
+              times=[[starts[mapping[j]],ends[mapping[j]]] if j in mapping else None for j in range(len(line))]
+              v=samples(raw);scores=[];durations={}
+              for j,c in enumerate(line):
+                  if c in checks[i] and times[j]:
+                      value=contour_score(v,*times[j],checks[i][c])
+                      if value is not None:scores.append(value)
+              for word,minimum in targets[i].items():
+                  j=line.find(word);values=[]
+                  while j>=0:
+                      rr=times[j:j+len(word)]
+                      if any(x is None for x in rr):raise ValueError("Missing target "+word)
+                      duration=rr[-1][1]-rr[0][0]
+                      if duration<=0:raise ValueError("Invalid target "+word)
+                      values.append(duration);j=line.find(word,j+len(word))
+                  durations[word]=min(values)
+              duration_score=sum(min(v/targets[i][k],1.25) for k,v in durations.items())/len(durations)
+              raw_level,_=loudness(raw)
+              # Prefer naturally projected takes for the quiet lines, not just higher post-gain.
+              projection=max(-1.0,min(1.0,(raw_level-reference_lufs)/6)) if i>=5 and math.isfinite(raw_level) else 0.0
+              return (sum(scores)/max(1,len(scores))+.45*duration_score+.65*projection,len(scores),raw,times,durations)
+          for i,line in enumerate(lines):
+              if i not in targets:
+                  left,right=old["sentence_bounds"][i];lo=round(left*rate);hi=round(right*rate)
+                  chunk=original[2*lo:2*hi]
+                  times=[[x[0]-left,x[1]-left] if x else None for x in old["times"][i]]
+                  stats.append(old["pace_stats"][i])
+              else:
+                  base=spoken(line)
+                  # Same spoken words; vary the take and use a fourth-tone homophone as a candidate for 卖.
+                  variants=[base,base,base]
+                  if i==1:variants[1]=base.replace("卖完","迈完")
+                  if i in (2,6):variants[1]=base.replace("又","右")
+                  candidates=[]
+                  for trial,text in enumerate(variants):
+                      if len(text)!=len(line):raise ValueError("Alias length mismatch")
+                      payload={"text":text,"model_id":model,"language_code":"zh","voice_settings":{"stability":0.76 if i>=5 else 0.78,"similarity_boost":0.90,"style":0.0,"use_speaker_boost":True,"speed":0.75},"seed":20261401+i*10+trial}
+                      # Avoid importing the earlier soft delivery into the final lines.
+                      if i<5 and i:payload["previous_text"]=spoken(lines[i-1])
+                      if i<5 and i+1<len(lines):payload["next_text"]=spoken(lines[i+1])
+                      req=urllib.request.Request("https://api.elevenlabs.io/v1/text-to-speech/"+voice+"/with-timestamps?output_format=mp3_44100_128",data=json.dumps(payload,ensure_ascii=False).encode(),headers={"xi-api-key":os.environ["ELEVENLABS_API_KEY"],"Content-Type":"application/json"})
+                      with urllib.request.urlopen(req,timeout=120) as res:data=json.load(res)
+                      try:
+                          score,count,raw,times,durations=evaluate(data,text,line,i)
+                          candidates.append((score,trial,count,raw,times,durations))
+                      except ValueError as e:print("Candidate rejected:",e)
+                  if not candidates:raise ValueError("No valid sentence "+str(i+1))
+                  score,trial,count,raw,times,durations=max(candidates,key=lambda x:(x[0],x[2]))
+                  speech=[x for c,x in zip(line,times) if c.isalnum() and x]
+                  left=max(0,speech[0][0]-.13);right=min(len(raw)/(2*rate),speech[-1][1]+.20)
+                  lo=round(left*rate);hi=round(right*rate);chunk=raw[2*lo:2*hi]
+                  times=[[max(0,x[0]-lo/rate),min((hi-lo)/rate,max(0,x[1]-lo/rate))] if x and x[1]>lo/rate and x[0]<hi/rate else None for x in times]
+                  speech=[x for c,x in zip(line,times) if c.isalnum() and x]
+                  syllables=sum("\u4e00"<=c<="\u9fff" for c in line)+2*line.count("Remi");before=syllables/sum(x[1]-x[0] for x in speech)
+                  # Match adjacent narration while allowing slightly longer marked syllables.
+                  goal=2.95
+                  stretch=max(1.0,before/goal)
+                  stretch=max(stretch,max(targets[i][w]/d for w,d in durations.items()))
+                  stretch=min(1.55,stretch)
+                  scale=1.0
+                  if abs(stretch-1)>.025:
+                      original_length=len(chunk)
+                      chunk=subprocess.check_output(["ffmpeg","-v","error","-f","s16le","-ar",str(rate),"-ac","1","-i","-","-af",f"atempo={1/stretch:.8f}","-f","s16le","-ar",str(rate),"-ac","1","-"],input=chunk)
+                      scale=len(chunk)/original_length
+                      times=[[x[0]*scale,x[1]*scale] if x else None for x in times]
+                  pre_lufs,_=loudness(chunk)
+                  if i>=5:
+                      chunk=process(chunk,"acompressor=threshold=0.10:ratio=2.5:attack=8:release=80:makeup=1")
+                  current_lufs,true_peak=loudness(chunk)
+                  # Match the reference lines; give the previously quiet ending 0.5 dB of headroom.
+                  goal_lufs=reference_lufs+(.5 if i>=5 else 0)
+                  gain_db=min(goal_lufs-current_lufs,-1.0-true_peak)
+                  if not math.isfinite(gain_db):raise ValueError("Invalid gain")
+                  chunk=process(chunk,f"volume={gain_db:.4f}dB")
+                  after_lufs,after_peak=loudness(chunk)
+                  v=samples(chunk);win=round(rate*.02)
+                  power=[sum(float(x)*x for x in v[j:j+win])/len(v[j:j+win]) for j in range(0,len(v),win)]
+                  top=max(power)
+                  if top<=0:raise ValueError("Silent sentence")
+                  active=[p for p in power if p>=top*.00316227766];rms=math.sqrt(sum(active)/len(active))
+                  gain=1.0
+                  stats.append({"sentence":i+1,"before_syllables_per_second":round(before,3),"after_syllables_per_second":round(before/scale,3),"after_dbfs":round(20*math.log10(rms/32767),2),"before_lufs":pre_lufs,"after_lufs":after_lufs,"reference_lufs":reference_lufs,"true_peak_dbfs":after_peak})
+                  diagnostics.append({"sentence":i+1,"selected_take":trial,"pitch_measurements":count,"candidate_scores":[round(c[0],3) for c in candidates],"duration":round(len(chunk)/(2*rate),3),"target_durations":{word:round(times[line.index(word)+len(word)-1][1]-times[line.index(word)][0],3) for word in targets[i]}})
+              shift=len(output)/(2*rate)
+              result.append([[round(x[0]+shift,4),round(x[1]+shift,4)] if x else None for x in times])
+              if len(result[-1])!=len(line) or any(x is None for c,x in zip(line,result[-1]) if c.isalnum()):raise ValueError("Alignment incomplete")
+              bounds.append([round(shift,4),round(shift+len(chunk)/(2*rate),4)])
+              output.extend(chunk);output.extend(bytes(2*round(rate*.32)))
+          names=[]
+          for i,line in enumerate(lines):
+              j=line.find("广坦")
+              while j>=0:
+                  rr=result[i][j:j+2];names.append({"sentence":i+1,"offset":j,"duration":round(rr[-1][1]-rr[0][0],3)})
+                  j=line.find("广坦",j+2)
+          subprocess.run(["ffmpeg","-v","error","-y","-f","s16le","-ar",str(rate),"-ac","1","-i","-","-codec:a","libmp3lame","-b:a","128k",str(out/"reading.mp3")],input=output,check=True)
+          raw=(out/"reading.mp3").read_bytes()
+          old.update({"times":result,"sentence_bounds":bounds,"pace_stats":stats,"name_spans":names,"version":hashlib.sha256(raw).hexdigest()[:16],"targeted_revision":diagnostics,"reference_lufs":reference_lufs})
+          (out/"alignment.json").write_text(json.dumps(old,ensure_ascii=False),encoding="utf-8")
+          print(json.dumps(diagnostics,ensure_ascii=False))
+          PY
+      - name: Commit generated files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/audio/chinese4h/unit3/chef/part3/
+          git diff --cached --quiet && exit 0
+          git commit -m "Refine chef part 3 pronunciation and match loudness of final three lines"
+          git pull --rebase origin main
+          git push origin main
