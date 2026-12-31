@@ -66,7 +66,7 @@ progress{height:9px;flex:1;min-width:110px;accent-color:#a97d30}
 <div class="song-hero"><div><h2 lang="zh-Hans">买买买，打八折！</h2><p>Shopping &amp; Clothing · Listening Challenge</p></div>
 <svg viewBox="0 0 200 120" aria-hidden="true" fill="none"><path d="M26 37h72l7 70H19z" fill="#e2b253" stroke="#fff8e8" stroke-width="2"/><path d="M43 42V27a19 19 0 0 1 38 0v15" stroke="#fff8e8" stroke-width="4" stroke-linecap="round"/><path d="M113 12h52l24 24-49 49-28-28z" fill="#fff8e8" stroke="#e2b253" stroke-width="2"/><circle cx="153" cy="26" r="5" fill="#24566a"/><path d="M128 63l34-32" stroke="#24566a" stroke-width="3"/><circle cx="132" cy="42" r="6" stroke="#24566a" stroke-width="3"/><circle cx="158" cy="54" r="6" stroke="#24566a" stroke-width="3"/><path d="M66 62v20m0-20 18-6v20" stroke="#102b3d" stroke-width="3" stroke-linecap="round"/><ellipse cx="60" cy="83" rx="8" ry="5" fill="#102b3d"/><ellipse cx="78" cy="77" rx="8" ry="5" fill="#102b3d"/></svg>
 </div>
-<div class="directions"><p><strong>WALT:</strong> Recognize familiar shopping and clothing vocabulary in a song.</p><p><strong>Directions:</strong> Listen to the song. Fill in each numbered blank in simplified Chinese characters. (1 point each · 19 points total)</p></div>
+<div class="directions"><p><strong>WALT:</strong> Recognize familiar shopping and clothing vocabulary in a song.</p><p><strong>Directions:</strong> Listen to the song. Fill in each numbered blank by typing in simplified Chinese characters. Copy and paste is not allowed. (1 point each · 19 points total)</p></div>
 <section class="song-box" aria-labelledby="audio-title"><h2 id="audio-title">听歌 · Listen to the song</h2>
 <div class="controls"><button id="play" type="button">▶ Play</button><button id="pause" type="button">Pause</button><button id="stop" type="button">Stop</button><button id="restart" type="button">Restart</button><label for="speed">Speed</label><select id="speed"><option value="1">Regular (1×)</option><option value=".8">Slow (0.8×)</option><option value=".6">Very Slow (0.6×)</option></select></div>
 <audio id="song" src="../assets/audio/chinese4h-unit3-shopping-song.mp3" controls preload="metadata" aria-label="今天打折真愉快"></audio>
@@ -76,7 +76,7 @@ progress{height:9px;flex:1;min-width:110px;accent-color:#a97d30}
 <section class="song-box" aria-labelledby="bank-title"><div class="bank-heading"><h2 id="bank-title">词汇库 · Word Bank</h2><button class="secondary" id="toggle-bank" type="button" aria-expanded="true" aria-controls="word-bank">Hide word bank</button></div><div class="word-bank" id="word-bank" lang="zh-Hans"></div></section>
 <section class="song-box" aria-labelledby="lyrics-title"><div class="lyric-heading"><h2 id="lyrics-title">听歌填词 · Fill in the blanks</h2><div class="controls" aria-label="Lyric font size"><button class="secondary" id="smaller" type="button" aria-label="Decrease font size">A−</button><button class="secondary" id="larger" type="button" aria-label="Increase font size">A+</button></div></div>
 <div class="progress-row"><span id="completion">0 / 19 completed</span><progress id="progress" max="19" value="0" aria-label="Blanks completed"></progress></div>
-<form id="exercise"><div class="lyrics-grid" id="lyrics" lang="zh-Hans"></div>
+<p id="entry-notice" class="hint" role="status" aria-live="polite" style="color:#8c341e"></p><form id="exercise"><div class="lyrics-grid" id="lyrics" lang="zh-Hans"></div>
 <div class="controls" style="margin-top:18px"><button type="submit">Check answers</button><button class="secondary" type="button" id="retry">Try again</button><button class="secondary" type="button" id="reset">Clear all</button><button class="secondary" type="button" id="review" hidden>Review missed answers</button></div>
 <p id="result" class="result" role="status" aria-live="polite"></p><ol id="review-list" class="review-list" hidden></ol></form>
 </section><p class="footer-note" lang="zh-Hans">听一听，写一写，唱一唱！</p>
@@ -95,7 +95,15 @@ sections.forEach(([title,lines],si)=>{if(si%2===0){col=make("div","lyric-column"
 const normalized=s=>s.normalize("NFC").replace(/\s+/g,"");
 function updateProgress(){const count=fields.filter(f=>normalized(f.value)).length;q("completion").textContent=count+" / 19 completed";q("progress").value=count;}
 function clearFeedback(){fields.forEach((f,i)=>{f.classList.remove("correct","incorrect");f.removeAttribute("aria-invalid");marks[i].textContent="";marks[i].classList.remove("good");});q("result").textContent="";q("review").hidden=true;q("review").textContent="Review missed answers";q("review-list").hidden=true;q("review-list").replaceChildren();checked=false;missed=[];}
-fields.forEach(f=>f.addEventListener("input",()=>{if(checked)clearFeedback();updateProgress();}));
+const entryNotice=q("entry-notice");
+function blockTransfer(e){e.preventDefault();entryNotice.textContent="Please type your answers in Chinese characters. Pasting and dropping text are disabled.";}
+fields.forEach(f=>{
+  f.addEventListener("paste",blockTransfer);
+  f.addEventListener("drop",blockTransfer);
+  f.addEventListener("dragover",e=>{e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect="none";});
+  f.addEventListener("beforeinput",e=>{if(/^insertFrom(?:Paste|Drop|Yank)/.test(e.inputType||""))blockTransfer(e);});
+  f.addEventListener("input",()=>{entryNotice.textContent="";if(checked)clearFeedback();updateProgress();});
+});
 q("exercise").addEventListener("submit",e=>{e.preventDefault();clearFeedback();let score=0,empty=0;fields.forEach((f,i)=>{const value=normalized(f.value),correct=value===key[i][0];if(correct)score++;else{missed.push(i);if(!value)empty++;}f.classList.add(correct?"correct":"incorrect");f.setAttribute("aria-invalid",String(!correct));marks[i].textContent=correct?"✓":value?"✗":"—";marks[i].classList.toggle("good",correct);});checked=true;q("result").textContent="Score: "+score+" / 19 · "+(score===19?"太棒了！ All correct!":(19-score)+" to review"+(empty?" ("+empty+" blank)":"")+". Listen again and try again.");q("review").hidden=missed.length===0;});
 q("review").onclick=()=>{const list=q("review-list");if(!list.hidden){list.hidden=true;q("review").textContent="Review missed answers";return;}list.replaceChildren();missed.forEach(i=>{const li=make("li","",key[i][0]+" · "+key[i][1]+" · "+key[i][2]);li.value=i+1;list.append(li);});list.hidden=false;q("review").textContent="Hide missed answers";};
 q("retry").onclick=()=>{const target=missed.length?fields[missed[0]]:fields.find(f=>!normalized(f.value))||fields[0];clearFeedback();target.focus();};
