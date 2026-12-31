@@ -1,4 +1,4 @@
-name: Refine Chef Part 2 sentences 2 5 6 and 7
+name: Rebuild Chef Part 2 marked phrases
 on:
   workflow_dispatch:
   push:
@@ -18,14 +18,14 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y ffmpeg
           fi
-      - name: Regenerate four targeted sentences with Ladaisy
+      - name: Rebuild marked phrases with Ladaisy Multilingual v2
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
         run: |
           python3 - <<'PY'
           import urllib.request,json,base64,pathlib,os,difflib,hashlib,subprocess,array,math,sys,unicodedata
           request=json.loads(pathlib.Path(".github/reading-data/chef-story.json").read_text())
-          voice=request["voice"];model="eleven_flash_v2_5";rate=44100;target_rate=3.10
+          voice=request["voice"];model="eleven_multilingual_v2";rate=44100;target_rate=3.10
           def decode(raw):
               return subprocess.check_output(["ffmpeg","-v","error","-i","-","-f","s16le","-ac","1","-ar",str(rate),"-"],input=raw)
           def samples(raw):
@@ -101,6 +101,74 @@ jobs:
                   durations[word]=duration
               duration_score=sum(min(v/targets[i][k],1.25) for k,v in durations.items())/len(durations)
               return (sum(scores)/max(1,len(scores))+.45*duration_score,len(scores),raw,times,durations)
+          # Generate short natural phrases independently rather than accepting a whole-sentence average.
+          phrases={1:["这家中式早餐店","离他们家很近，","走路十分钟就到了。"],4:["“真香！","好吃极了！”","广坦一边吃，","一边说。"],5:["吃完以后，","他觉得还不够，","又点了第二份。"],6:["Remi看着广坦吃得那么开心，","也想闻一闻早餐。"]}
+          focus={1:{"中":1,"式":4,"离":2,"路":4},4:{"真":1,"香":1,"吃":1,"极":2,"广":2,"一":4,"边":1},5:{"还":2,"不":2,"够":4,"第":4,"二":4,"份":4},6:{"广":2,"闻":2,"一":1}}
+          minimum={"离":.32,"香":.36,"还":.34,"点":.30,"了":.12,"闻":.30,"一":.26}
+          def make_phrase(phrase,i,k):
+              base=spoken(phrase)
+              # The user requests a fully voiced first tone on 一, rather than the common neutral form.
+              if i==6:base=base.replace("闻一闻","闻衣闻")
+              aliases=base.replace("离","梨") if i==1 else base.replace("还","孩") if i==5 else base.replace("广毯","广袒")
+              variants=[base,aliases,base]
+              candidates=[]
+              for trial,text in enumerate(variants):
+                  if len(text)!=len(phrase):raise ValueError("Alias length")
+                  payload={"text":text,"model_id":model,"voice_settings":{"stability":0.80,"similarity_boost":0.92,"style":0.0,"use_speaker_boost":True,"speed":0.76},"seed":20261711+i*100+k*10+trial}
+                  req=urllib.request.Request("https://api.elevenlabs.io/v1/text-to-speech/"+voice+"/with-timestamps?output_format=mp3_44100_128",data=json.dumps(payload,ensure_ascii=False).encode(),headers={"xi-api-key":os.environ["ELEVENLABS_API_KEY"],"Content-Type":"application/json"})
+                  with urllib.request.urlopen(req,timeout=120) as res:data=json.load(res)
+                  try:
+                      starts,ends,mapping=align(data,text)
+                      raw=decode(base64.b64decode(data["audio_base64"]))
+                      ts=[[starts[mapping[j]],ends[mapping[j]]] if j in mapping else None for j in range(len(phrase))]
+                      active=[x for c,x in zip(phrase,ts) if c.isalnum() and x]
+                      if not active:raise ValueError("No speech")
+                      v=samples(raw);scores=[];coverage=0
+                      for j,c in enumerate(phrase):
+                          if not ts[j]:continue
+                          tone=focus[i].get(c)
+                          if tone:
+                              q=contour_score(v,*ts[j],tone)
+                              if q is not None:
+                                  # The specifically marked syllables carry extra weight.
+                                  weight=3 if c in "离香还一闻" else 1
+                                  scores.extend([q]*weight);coverage+=1
+                          if c in minimum:
+                              d=ts[j][1]-ts[j][0]
+                              scores.append(min(d/minimum[c],1.2)-1)
+                      score=sum(scores)/max(1,len(scores))
+                      candidates.append((score,coverage,trial,raw,ts,active))
+                  except ValueError as e:print("Phrase candidate rejected",e)
+              if not candidates:raise ValueError("No aligned take: "+phrase)
+              score,coverage,trial,raw,ts,active=max(candidates,key=lambda c:(c[0],c[1]))
+              left=max(0,active[0][0]-.065);right=min(len(raw)/(2*rate),active[-1][1]+.095)
+              lo=round(left*rate);hi=round(right*rate)
+              chunk=raw[2*lo:2*hi]
+              ts=[[max(0,x[0]-lo/rate),min((hi-lo)/rate,max(0,x[1]-lo/rate))] if x and x[1]>lo/rate and x[0]<hi/rate else None for x in ts]
+              active=[x for c,x in zip(phrase,ts) if c.isalnum() and x]
+              count=sum("\u4e00"<=c<="\u9fff" for c in phrase)+2*phrase.count("Remi")
+              speed=count/max(.01,sum(x[1]-x[0] for x in active))
+              # Normalize phrase rate, giving the marked syllables room; avoid extreme stretching.
+              stretch=max(.90,min(1.48,speed/2.95))
+              for j,c in enumerate(phrase):
+                  if c in minimum and ts[j]:
+                      d=ts[j][1]-ts[j][0]
+                      if d>0:stretch=max(stretch,min(1.48,minimum[c]/d))
+              if abs(stretch-1)>.025:
+                  length=len(chunk)
+                  chunk=subprocess.check_output(["ffmpeg","-v","error","-f","s16le","-ar",str(rate),"-ac","1","-i","-","-af",f"atempo={1/stretch:.8f}","-f","s16le","-ar",str(rate),"-ac","1","-"],input=chunk)
+                  scale=len(chunk)/length
+                  ts=[[x[0]*scale,x[1]*scale] if x else None for x in ts]
+              # Level match each phrase before stitching to avoid soft words in the middle of a sentence.
+              v=samples(chunk);win=round(rate*.02)
+              power=[sum(float(x)*x for x in v[j:j+win])/len(v[j:j+win]) for j in range(0,len(v),win)]
+              top=max(power)
+              if top<=0:raise ValueError("Silent phrase")
+              active_power=[p for p in power if p>=top*.00316227766]
+              rms=math.sqrt(sum(active_power)/len(active_power))
+              gain=min(32767*10**(-20/20)/rms,32767*10**(-1/20)/max(1,max(abs(x) for x in v)))
+              chunk=encode(array.array("h",(max(-32768,min(32767,round(x*gain))) for x in v)))
+              return chunk,ts,{"phrase":phrase,"take":trial,"pitch_measurements":coverage,"score":round(score,3)}
           for i,line in enumerate(lines):
               if i not in targets:
                   left,right=old["sentence_bounds"][i];lo=round(left*rate);hi=round(right*rate)
@@ -108,51 +176,27 @@ jobs:
                   times=[[x[0]-left,x[1]-left] if x else None for x in old["times"][i]]
                   stats.append(old["pace_stats"][i])
               else:
-                  # A synthesis-only homophone 衣 targets the requested full first tone in 闻一闻.
-                  base=spoken(line).replace("闻一闻","闻衣闻")
-                  variants=[base,base.replace("广毯","广袒"),base.replace("广毯","广坦")]
-                  if i==1:variants=[base,base.replace("离","梨"),base]
-                  if i==5:variants=[base,base.replace("还","孩"),base]
-                  candidates=[]
-                  for trial,text in enumerate(variants):
-                      if len(text)!=len(line):raise ValueError("Alias length mismatch")
-                      payload={"text":text,"model_id":model,"language_code":"zh","voice_settings":{"stability":0.78,"similarity_boost":0.90,"style":0.0,"use_speaker_boost":True,"speed":0.75},"seed":20261321+i*10+trial}
-                      if i:payload["previous_text"]=spoken(lines[i-1])
-                      if i+1<len(lines):payload["next_text"]=spoken(lines[i+1])
-                      req=urllib.request.Request("https://api.elevenlabs.io/v1/text-to-speech/"+voice+"/with-timestamps?output_format=mp3_44100_128",data=json.dumps(payload,ensure_ascii=False).encode(),headers={"xi-api-key":os.environ["ELEVENLABS_API_KEY"],"Content-Type":"application/json"})
-                      with urllib.request.urlopen(req,timeout=120) as res:data=json.load(res)
-                      try:
-                          score,count,raw,times,durations=evaluate(data,text,line,i)
-                          candidates.append((score,trial,count,raw,times,durations))
-                      except ValueError as e:print("Candidate rejected:",e)
-                  if not candidates:raise ValueError("No valid sentence "+str(i+1))
-                  score,trial,count,raw,times,durations=max(candidates,key=lambda x:(x[0],x[2]))
+                  if "".join(phrases[i])!=line:raise ValueError("Phrase text mismatch")
+                  chunk=bytearray();times=[];phrase_stats=[]
+                  for k,phrase in enumerate(phrases[i]):
+                      segment,ts,diag=make_phrase(phrase,i,k)
+                      offset=len(chunk)/(2*rate)
+                      times.extend([[x[0]+offset,x[1]+offset] if x else None for x in ts])
+                      chunk.extend(segment);phrase_stats.append(diag)
+                      if k+1<len(phrases[i]):
+                          # Natural short boundary, longer after punctuation.
+                          pause=.12 if phrase[-1] in "，！。”" else .035
+                          chunk.extend(bytes(2*round(pause*rate)))
+                  chunk=bytes(chunk)
                   speech=[x for c,x in zip(line,times) if c.isalnum() and x]
-                  left=max(0,speech[0][0]-.13);right=min(len(raw)/(2*rate),speech[-1][1]+.20)
-                  lo=round(left*rate);hi=round(right*rate);chunk=raw[2*lo:2*hi]
-                  times=[[max(0,x[0]-lo/rate),min((hi-lo)/rate,max(0,x[1]-lo/rate))] if x and x[1]>lo/rate and x[0]<hi/rate else None for x in times]
-                  speech=[x for c,x in zip(line,times) if c.isalnum() and x]
-                  syllables=sum("\u4e00"<=c<="\u9fff" for c in line)+2*line.count("Remi");before=syllables/sum(x[1]-x[0] for x in speech)
-                  # Match adjacent narration while allowing slightly longer marked syllables.
-                  goal=2.95
-                  stretch=max(1.0,before/goal)
-                  stretch=max(stretch,max(targets[i][w]/d for w,d in durations.items()))
-                  stretch=min(1.55,stretch)
-                  scale=1.0
-                  if abs(stretch-1)>.025:
-                      original_length=len(chunk)
-                      chunk=subprocess.check_output(["ffmpeg","-v","error","-f","s16le","-ar",str(rate),"-ac","1","-i","-","-af",f"atempo={1/stretch:.8f}","-f","s16le","-ar",str(rate),"-ac","1","-"],input=chunk)
-                      scale=len(chunk)/original_length
-                      times=[[x[0]*scale,x[1]*scale] if x else None for x in times]
+                  count=sum("\u4e00"<=c<="\u9fff" for c in line)+2*line.count("Remi")
+                  pace=count/max(.01,sum(x[1]-x[0] for x in speech))
                   v=samples(chunk);win=round(rate*.02)
                   power=[sum(float(x)*x for x in v[j:j+win])/len(v[j:j+win]) for j in range(0,len(v),win)]
-                  top=max(power)
-                  if top<=0:raise ValueError("Silent sentence")
-                  active=[p for p in power if p>=top*.00316227766];rms=math.sqrt(sum(active)/len(active))
-                  gain=min(32767*10**(-20/20)/rms,32767*10**(-1/20)/max(1,max(abs(x) for x in v)))
-                  chunk=encode(array.array("h",(max(-32768,min(32767,round(x*gain))) for x in v)))
-                  stats.append({"sentence":i+1,"before_syllables_per_second":round(before,3),"after_syllables_per_second":round(before/scale,3),"after_dbfs":round(20*math.log10(rms*gain/32767),2)})
-                  diagnostics.append({"sentence":i+1,"selected_take":trial,"pitch_measurements":count,"candidate_scores":[round(c[0],3) for c in candidates],"duration":round(len(chunk)/(2*rate),3),"target_durations":{word:round(times[line.index(word)+len(word)-1][1]-times[line.index(word)][0],3) for word in targets[i]}})
+                  top=max(power);active=[p for p in power if p>=top*.00316227766]
+                  rms=math.sqrt(sum(active)/len(active))
+                  stats.append({"sentence":i+1,"after_syllables_per_second":round(pace,3),"after_dbfs":round(20*math.log10(rms/32767),2)})
+                  diagnostics.append({"sentence":i+1,"method":"phrase-level multilingual-v2","phrases":phrase_stats,"duration":round(len(chunk)/(2*rate),3)})
               shift=len(output)/(2*rate)
               result.append([[round(x[0]+shift,4),round(x[1]+shift,4)] if x else None for x in times])
               if len(result[-1])!=len(line) or any(x is None for c,x in zip(line,result[-1]) if c.isalnum()):raise ValueError("Alignment incomplete")
@@ -166,7 +210,7 @@ jobs:
                   j=line.find("广坦",j+2)
           subprocess.run(["ffmpeg","-v","error","-y","-f","s16le","-ar",str(rate),"-ac","1","-i","-","-codec:a","libmp3lame","-b:a","128k",str(out/"reading.mp3")],input=output,check=True)
           raw=(out/"reading.mp3").read_bytes()
-          old.update({"times":result,"sentence_bounds":bounds,"pace_stats":stats,"name_spans":names,"version":hashlib.sha256(raw).hexdigest()[:16],"targeted_revision":diagnostics})
+          old.update({"times":result,"sentence_bounds":bounds,"pace_stats":stats,"name_spans":names,"version":hashlib.sha256(raw).hexdigest()[:16],"targeted_revision":diagnostics,"targeted_model":model,"targeted_method":"phrase-level-v2"})
           (out/"alignment.json").write_text(json.dumps(old,ensure_ascii=False),encoding="utf-8")
           print(json.dumps(diagnostics,ensure_ascii=False))
           PY
@@ -176,6 +220,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add assets/audio/chinese4h/unit3/chef/part2/
           git diff --cached --quiet && exit 0
-          git commit -m "Refine chef part 2 sentences 2 5 6 and 7 with marked tones"
+          git commit -m "Rebuild Part 2 marked phrases with separate synthesis and alignment"
           git pull --rebase origin main
           git push origin main
