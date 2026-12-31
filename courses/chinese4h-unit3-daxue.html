@@ -23,6 +23,25 @@
 .reading-page .line-play{font-size:.78rem;padding:6px 8px;margin-top:5px;background:#f8e9cd;color:var(--ink)}
 .vocab-list{display:grid;gap:7px;max-height:680px;overflow-y:auto;padding:2px}.vocab-item{border:1px solid #e3d3ad;border-radius:8px;background:#fffaf0;scroll-margin:10px}.reading-page .vocab-toggle{display:flex;align-items:center;gap:8px;text-align:left;width:100%;background:transparent;color:var(--ink);border:0;padding:10px;box-shadow:none}.reading-page .vocab-toggle:hover{background:#f5e8cd}.vocab-hanzi{font-size:1.25rem;font-weight:700}.pinyin{color:#6c5a45;font-size:.88rem}.chevron{margin-left:auto}.definition{margin:0 10px 10px;padding:8px 10px;border-top:1px solid #e3d3ad;font-size:.95rem}.vocab-item.revealed{border-color:#b88b39}.vocab-item:focus-within{outline:2px solid #bf923d}
 @media(max-width:800px){.reading-grid{grid-template-columns:1fr}.vocab-list{max-height:none}.winter-hero{padding:15px}.winter-hero svg{width:40%}.sentence{grid-template-columns:20px minmax(0,1fr) auto}}
+
+.quiz-box{margin-top:20px;border:1px solid var(--line);border-radius:12px;background:#fffdf7;padding:clamp(14px,2.5vw,24px)}
+.quiz-box h2{margin:0 0 8px;color:var(--ink)}
+.quiz-box .quiz-intro{margin:0 0 14px;color:#52636a}
+.quiz-questions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.quiz-question{min-width:0;margin:0;padding:13px 14px;border:1px solid #e3d3ad;border-radius:9px;background:#fffaf0}
+.quiz-question legend{font-weight:700;line-height:1.5;padding:0 4px;font-size:1rem;color:var(--ink)}
+.quiz-choice{display:flex;align-items:flex-start;gap:9px;margin:5px 0;padding:8px;border-radius:7px;cursor:pointer;line-height:1.5;font-weight:400}
+.quiz-choice:hover{background:#f5e8cd}
+.reading-page .quiz-choice input[type=radio]{width:17px;min-width:17px;height:17px;flex:none;margin:3px 0 0;padding:0;accent-color:#244c42;box-shadow:none}
+.quiz-choice.correct-answer{background:#e6efe5;outline:1px solid #477451}
+.quiz-choice.wrong-answer{background:#f8e6df;outline:1px solid #a84c3e}
+.quiz-feedback{margin:9px 0 0;font-size:.9rem;line-height:1.5;color:#244c42}
+.quiz-feedback.incorrect{color:#8c341e}
+.quiz-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:16px}
+.quiz-actions .retry{background:#f8e9cd;color:var(--ink)}
+.quiz-result{font-weight:700;color:var(--ink);margin:0}
+@media(max-width:800px){.quiz-questions{grid-template-columns:1fr}}
+
 </style></head>
 <body class="student-page reading-page"><main class="panel" id="unit-access" hidden>
 <a class="brand" href="../index.html">中文学习工作室 · Chinese Learning Lab</a>
@@ -37,7 +56,10 @@
 <p class="hint">Follow the highlighted words as you listen. Select a highlighted vocabulary word to reveal its meaning, or replay any numbered sentence.</p>
 <ol id="passage" lang="zh-Hans"></ol></section>
 <aside class="vocab-box" aria-labelledby="vocab-title"><div class="box-head"><h2 id="vocab-title">词汇 · Vocabulary</h2><button id="hide-all" type="button">Hide meanings</button></div><p class="hint">Click a word to reveal its English definition.</p><div class="vocab-list" id="vocab-list"></div></aside>
-</div></main>
+</div>
+<section class="quiz-box" aria-labelledby="mc-heading"><h2 id="mc-heading">Reading Comprehension — Multiple Choice</h2><p class="quiz-intro">Read the passage and choose the best answer for each question.</p><form id="mc-quiz"><div class="quiz-questions"></div><div class="quiz-actions"><button type="submit">Check answers</button><button type="reset" class="retry">Try again</button><p class="quiz-result" role="status" aria-live="polite"></p></div></form></section>
+<section class="quiz-box" aria-labelledby="tf-heading"><h2 id="tf-heading">Reading Comprehension — True or False</h2><p class="quiz-intro">Read the passage and determine whether each statement is <strong>True (T)</strong> or <strong>False (F)</strong>.</p><form id="tf-quiz"><div class="quiz-questions"></div><div class="quiz-actions"><button type="submit">Check answers</button><button type="reset" class="retry">Try again</button><p class="quiz-result" role="status" aria-live="polite"></p></div></form></section>
+</main>
 <script>
 (()=>{
 const lines=[["大雪","是","冬天","的","第三个","节气","。"],["大雪","一般","在","国历","十二月","六日","到","八日","左右","。"],["大雪","到","了","，","天气","越来越","冷","。"],["早上","，","天亮","得","越来越","晚","。"],["下午","，","天黑","得","越来越","早","。"],["白天","越来越","短","，","晚上","越来越","长","。"],["虽然","这个","节气","叫","“","大雪","”","，","但是","不一定","会","下雪","。"],["天气","冷","了","，","我们","穿上","厚","衣服","，","吃","热","的","食物","，","喝","热汤","热茶","。"],["晚上","，","我们","用","热水","洗澡","，","然后","早点儿","休息","，","早点儿","上床","睡觉","。"]];
@@ -62,5 +84,31 @@ q("speed").onchange=e=>{audio.playbackRate=Number(e.target.value);audio.preserve
 audio.addEventListener("play",()=>{cancelAnimationFrame(frame);tick();});audio.addEventListener("pause",()=>cancelAnimationFrame(frame));audio.addEventListener("timeupdate",highlight);audio.addEventListener("seeked",highlight);audio.addEventListener("ended",()=>{limit=null;clear();});audio.addEventListener("error",()=>{status.textContent="Narration is not available yet. The passage and vocabulary are ready.";});
 const base="../assets/audio/chinese4h/unit3/daxue/";
 fetch(base+"alignment.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("Missing alignment");return r.json();}).then(data=>{if(JSON.stringify(data.lines)!==JSON.stringify(lines.map(x=>x.join(""))))throw Error("Text mismatch");tokens.forEach((arr,i)=>{const a=data.times[i];const spoken=a.filter(Boolean);spans.push([spoken[0][0],spoken[spoken.length-1][1]]);arr.forEach(x=>{if(!x.spoken)return;const ranges=a.slice(x.offset,x.offset+x.length).filter(Boolean);if(ranges.length)wordTimes.push({el:x.el,start:ranges[0][0],end:ranges[ranges.length-1][1]});});});audio.addEventListener("canplay",()=>{if(ready)return;ready=true;status.textContent="ElevenLabs · Ladaisy · synchronized word highlighting";["play","pause","stop","restart"].forEach(id=>q(id).disabled=false);lineButtons.forEach(b=>b.disabled=false);},{once:true});audio.src=base+"reading.mp3";audio.load();}).catch(()=>{status.textContent="Synchronized narration is not available yet. The passage and vocabulary are ready.";});
+})();
+</script>
+<script>
+(()=>{
+const mc=[{"question":"According to the passage, what happens to daylight as 大雪 arrives?","options":["It gets light earlier and dark later.","It gets light later and dark earlier.","It gets light and dark at the same time as before.","Both sunrise and sunset occur later."],"answer":1,"feedback":"Sentences 4–6 explain that it gets light later, gets dark earlier, and the daytime becomes shorter."},{"question":"In sentence 7, what does 不一定会下雪 suggest about 大雪?","options":["Snow is impossible during this period.","Snow falls every day during this period.","Snow falls only at night during this period.","Snow may occur, but it is not guaranteed."],"answer":3,"feedback":"不一定 means “not necessarily.” The name of the solar term does not guarantee snowfall."},{"question":"Based on the passage, which plan would be most appropriate for someone spending an evening during 大雪?","options":["Wear warm clothes, enjoy hot soup, and go to bed early.","Wear light clothes, drink cold beverages, and go to bed late.","Wait until it snows before making any changes to the daily routine.","Stay up late to take advantage of the longer nighttime."],"answer":0,"feedback":"Sentences 8–9 together recommend thick clothing, warm food and drinks, a hot shower or bath, and earlier rest."},{"question":"What can you infer about the relationship between the solar term 大雪 and people's daily lives?","options":["People follow winter habits only when snow actually falls.","The solar term mainly tells people the exact date when snow will begin.","Seasonal changes encourage people to adjust their routines to colder weather and shorter days.","People are encouraged to maintain their summer routines despite the weather."],"answer":2,"feedback":"The passage connects falling temperatures and changing daylight with practical adjustments to clothing, food, and rest, even when there is no snow."}];
+const tf=[{"question":"大雪 (Major Snow) is the third solar term of winter and usually occurs between December 6 and 8.","options":["True (T)","False (F)"],"answer":0,"feedback":"Sentences 1–2 identify the solar term and its usual dates."},{"question":"On the day of 大雪, the daytime is the shortest and the nighttime is the longest of the year.","options":["True (T)","False (F)"],"answer":1,"feedback":"Sentence 6 says that days are becoming shorter and nights longer; it does not say that 大雪 is the shortest day of the year."},{"question":"The passage recommends wearing thick clothing, eating hot food, and staying up late at night.","options":["True (T)","False (F)"],"answer":1,"feedback":"Sentences 8–9 recommend warm clothing and food, but also advise resting and going to bed earlier."},{"question":"Although this solar term is called “Major Snow,” it does not necessarily snow during this period.","options":["True (T)","False (F)"],"answer":0,"feedback":"Sentence 7 explicitly states that snow is not guaranteed."}];
+function createQuiz(id,questions,letters){
+ const form=document.getElementById(id),container=form.querySelector(".quiz-questions"),result=form.querySelector(".quiz-result");
+ const items=questions.map((q,i)=>{
+   const field=document.createElement("fieldset");field.className="quiz-question";
+   const legend=document.createElement("legend");legend.textContent=(i+1)+". "+q.question;field.append(legend);
+   const labels=q.options.map((option,j)=>{
+     const label=document.createElement("label");label.className="quiz-choice";
+     const radio=document.createElement("input");radio.type="radio";radio.name=id+"-"+i;radio.value=String(j);radio.required=true;
+     const span=document.createElement("span");span.textContent=(letters?String.fromCharCode(65+j)+". ":"")+option;
+     label.append(radio,span);field.append(label);return label;
+   });
+   const feedback=document.createElement("p");feedback.className="quiz-feedback";feedback.hidden=true;field.append(feedback);container.append(field);
+   return {field,labels,feedback};
+ });
+ function clearFeedback(){items.forEach(({labels,feedback})=>{labels.forEach(l=>l.classList.remove("correct-answer","wrong-answer"));feedback.hidden=true;feedback.textContent="";feedback.classList.remove("incorrect");});result.textContent="";}
+ form.addEventListener("submit",e=>{e.preventDefault();clearFeedback();let score=0;items.forEach(({field,labels,feedback},i)=>{const q=questions[i],selected=Number(field.querySelector("input:checked").value);const correct=selected===q.answer;if(correct)score++;labels[q.answer].classList.add("correct-answer");if(!correct)labels[selected].classList.add("wrong-answer");feedback.classList.toggle("incorrect",!correct);feedback.textContent=(correct?"Correct! ":"Not quite. ")+q.feedback;feedback.hidden=false;});result.textContent="Score: "+score+" / "+questions.length;});
+ form.addEventListener("change",clearFeedback);
+ form.addEventListener("reset",clearFeedback);
+}
+createQuiz("mc-quiz",mc,true);createQuiz("tf-quiz",tf,false);
 })();
 </script></body></html>
