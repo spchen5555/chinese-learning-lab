@@ -4,7 +4,7 @@ on:
   push:
     paths:
       - '.github/workflows/chef-reading-audio.yml'
-      - 'audio-requests/chef-story.json'
+      - '.github/reading-data/chef-story.json'
 permissions:
   contents: write
 jobs:
@@ -24,9 +24,9 @@ jobs:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
         run: |
           python3 - <<'PY'
-          import urllib.request,json,base64,pathlib,os,difflib,hashlib,subprocess,array,math,sys
-          request=json.loads(pathlib.Path("audio-requests/chef-story.json").read_text())
-          voice=request["voice"];model="eleven_multilingual_v2";rate=44100;target_rate=3.10
+          import urllib.request,json,base64,pathlib,os,difflib,hashlib,subprocess,array,math,sys,unicodedata
+          request=json.loads(pathlib.Path(".github/reading-data/chef-story.json").read_text())
+          voice=request["voice"];model="eleven_flash_v2_5";rate=44100;target_rate=3.10
           def decode(raw):
               return subprocess.check_output(["ffmpeg","-v","error","-i","-","-f","s16le","-ac","1","-ar",str(rate),"-"],input=raw)
           def samples(raw):
@@ -36,16 +36,90 @@ jobs:
           def encode(a):
               if sys.byteorder!="little":a.byteswap()
               return a.tobytes()
-          for part,lines in enumerate(request["parts"],1):
-              passage="\n".join(lines)
-              payload={"text":passage,"model_id":model,"voice_settings":{"stability":0.80,"similarity_boost":0.90,"style":0.0,"use_speaker_boost":True,"speed":0.76}}
-              req=urllib.request.Request("https://api.elevenlabs.io/v1/text-to-speech/"+voice+"/with-timestamps?output_format=mp3_44100_128",data=json.dumps(payload,ensure_ascii=False).encode(),headers={"xi-api-key":os.environ["ELEVENLABS_API_KEY"],"Content-Type":"application/json"})
-              with urllib.request.urlopen(req,timeout=180) as res:data=json.load(res)
-              a=data["alignment"];actual="".join(a["characters"]);starts=a["character_start_times_seconds"];ends=a["character_end_times_seconds"];mapping={}
-              for b in difflib.SequenceMatcher(None,passage,actual,autojunk=False).get_matching_blocks():
+          def contour_score(samples,a,b,tone):
+              # 8.82 kHz downsample, normalized autocorrelation over 35 ms frames.
+              pitches=[];step=5;sr=rate/step;win=round(sr*.035)
+              for frac in (.20,.32,.44,.56,.68,.80):
+                  mid=round((a+(b-a)*frac)*rate)
+                  left=mid-(win*step)//2
+                  if left<0 or left+win*step>len(samples):continue
+                  x=[float(v) for v in samples[left:left+win*step:step]]
+                  mu=sum(x)/len(x);x=[v-mu for v in x]
+                  energy=sum(v*v for v in x)/len(x)
+                  if energy<10000:continue
+                  scores=[]
+                  for lag in range(round(sr/440),round(sr/110)+1):
+                      aa=x[:-lag];bb=x[lag:]
+                      den=math.sqrt(sum(v*v for v in aa)*sum(v*v for v in bb))
+                      scores.append((sum(u*v for u,v in zip(aa,bb))/den if den else 0,lag))
+                  best=max(v for v,_ in scores)
+                  if best<.65:continue
+                  peaks=[(v,l) for k,(v,l) in enumerate(scores) if 0<k<len(scores)-1 and v>=scores[k-1][0] and v>=scores[k+1][0] and v>=best-.05]
+                  lag=min(l for _,l in peaks) if peaks else max(scores)[1]
+                  pitches.append(sr/lag)
+              if len(pitches)<4:return None
+              logs=[12*math.log2(p) for p in pitches]
+              change=sum(logs[-2:])/2-sum(logs[:2])/2
+              if tone==1:return -abs(change)*.35
+              if tone==2:return max(-4,min(4,change))*.55
+              if tone==4:return max(-4,min(4,-change))*.55
+              # Low/third tones are context dependent; do not penalize natural sandhi.
+              return None
+          # Synthesis-only homophone for the rare name; display stays 广坦.
+          # Both underlying syllables are third tones; the first naturally rises before the second.
+          def spoken(line):
+              return line.replace("广坦","广毯").replace("Remi","Rémi")
+          def plain(s):
+              return "".join("".join(c for c in unicodedata.normalize("NFD",x) if not unicodedata.combining(c)) or x for x in s)
+          def align(data,passage):
+              a=data["alignment"];actual="".join(a["characters"]);mapping={}
+              for b in difflib.SequenceMatcher(None,plain(passage),plain(actual),autojunk=False).get_matching_blocks():
                   for j in range(b.size):mapping[b.a+j]=b.b+j
-              if any(i not in mapping for i,c in enumerate(passage) if c.isalnum()):raise ValueError("Unaligned text in part "+str(part))
+              if any(i not in mapping for i,c in enumerate(passage) if c.isalnum()):raise ValueError("Unaligned speech")
+              return a["character_start_times_seconds"],a["character_end_times_seconds"],mapping
+          first_part_targets={"来自":.60,"太太":.56,"受欢迎":.88,"网红主厨":1.22,"不但":.60,"菜":.30,"可爱":.60,"Remi":.56,"网红":.60,"粉丝":.60,"第一次":.88,"爱上":.60,"中式早餐":1.22,"豆浆":.64,"油条":.64,"饭团":.68,"葱油饼":.98,"便宜":.56,"跟着":.58,"附近":.60,"早餐店":.91,"一边":.60}
+          def occurrences(s,w):
+              at=s.find(w)
+              while at>=0:
+                  yield at
+                  at=s.find(w,at+len(w))
+          def screen_candidate(data,passage,display,part):
+              starts,ends,mapping=align(data,passage)
               pcm=decode(base64.b64decode(data["audio_base64"]))
+              v=samples(pcm);scores=[];names=0;pitch_count=0
+              for at in occurrences(display,"广坦"):
+                  a=mapping[at];b=mapping[at+1]
+                  duration=ends[b]-starts[a]
+                  rise=contour_score(v,starts[a],ends[a],2)
+                  if rise is not None:
+                      scores.append(rise);pitch_count+=1
+                  scores.append(min(duration/.75,1.2)-1)
+                  names+=1
+              if part==1:
+                  checks={"菜":4,"式":4,"饭":4,"团":2,"葱":1,"油":2,"浆":1,"粉":3,"丝":1,"红":2,"厨":2,"欢":1,"迎":2,"爱":4,"近":4}
+                  for i,c in enumerate(display):
+                      if c in checks and i in mapping:
+                          a=mapping[i];s=contour_score(v,starts[a],ends[a],checks[c])
+                          if s is not None:scores.append(s*.35)
+              return (sum(scores)/max(1,len(scores)),names,pitch_count,pcm,starts,ends,mapping)
+          for part,lines in enumerate(request["parts"],1):
+              display="\n".join(lines)
+              passage="\n".join(spoken(line) for line in lines)
+              if len(display)!=len(passage):raise ValueError("Synthesis alias length mismatch")
+              payload={"text":passage,"model_id":model,"language_code":"zh","voice_settings":{"stability":0.79,"similarity_boost":0.90,"style":0.0,"use_speaker_boost":True,"speed":0.75}}
+              candidates=[]
+              for trial in range(2):
+                  payload["seed"]=20261231+part*10+trial
+                  req=urllib.request.Request("https://api.elevenlabs.io/v1/text-to-speech/"+voice+"/with-timestamps?output_format=mp3_44100_128",data=json.dumps(payload,ensure_ascii=False).encode(),headers={"xi-api-key":os.environ["ELEVENLABS_API_KEY"],"Content-Type":"application/json"})
+                  with urllib.request.urlopen(req,timeout=180) as res:data=json.load(res)
+                  try:
+                      score,names,pitch_count,pcm,starts,ends,mapping=screen_candidate(data,passage,display,part)
+                      candidates.append((score,trial,names,pitch_count,pcm,starts,ends,mapping))
+                  except ValueError as exc:
+                      print("Candidate rejected:",str(exc))
+              if not candidates:raise ValueError("No aligned candidate in part "+str(part))
+              score,trial,names,pitch_count,pcm,starts,ends,mapping=max(candidates,key=lambda x:x[0])
+              print(f"Part {part}: selected take {trial}, {names} name occurrences, {pitch_count} usable name pitch contours")
               aligned=[];offset=0
               for line in lines:
                   times=[[starts[mapping[offset+j]],ends[mapping[offset+j]]] if offset+j in mapping else None for j in range(len(line))]
@@ -66,7 +140,17 @@ jobs:
                   syllables=sum("\u4e00"<=c<="\u9fff" for c in lines[i])+2*lines[i].count("Remi")
                   duration=sum(max(0,x[1]-x[0]) for x in speech)
                   before=syllables/max(.01,duration)
-                  stretch=max(.80,min(1.40,before/target_rate))
+                  pace_stretch=before/target_rate
+                  stretch=pace_stretch
+                  targets={"广坦":.72}
+                  if part==1:targets.update(first_part_targets)
+                  for word,minimum in targets.items():
+                      for at in occurrences(lines[i],word):
+                          rr=times[at:at+len(word)]
+                          if any(x is None for x in rr):raise ValueError("Missing target "+word)
+                          d=rr[-1][1]-rr[0][0]
+                          if d>0:stretch=max(stretch,minimum/d)
+                  stretch=max(.75,min(1.45,pace_stretch*1.10,stretch))
                   scale=1.0
                   if abs(stretch-1)>.025:
                       old=len(chunk)
@@ -86,10 +170,17 @@ jobs:
                   bounds.append([round(shift,4),round(shift+len(chunk)/(2*rate),4)])
                   stats.append({"sentence":i+1,"before_syllables_per_second":round(before,3),"after_syllables_per_second":round(before/scale,3),"after_dbfs":round(20*math.log10(rms*gain/32767),2)})
                   output.extend(chunk);output.extend(bytes(2*round(rate*.32)))
+              name_spans=[]
+              for i,line in enumerate(lines):
+                  for at in occurrences(line,"广坦"):
+                      rr=result[i][at:at+2]
+                      if any(x is None for x in rr):raise ValueError("Missing name alignment")
+                      name_spans.append({"sentence":i+1,"offset":at,"duration":round(rr[-1][1]-rr[0][0],3)})
+              if len(name_spans)!=display.count("广坦"):raise ValueError("Name count mismatch")
               out=pathlib.Path(f"assets/audio/chinese4h/unit3/chef/part{part}");out.mkdir(parents=True,exist_ok=True)
               subprocess.run(["ffmpeg","-v","error","-y","-f","s16le","-ac","1","-ar",str(rate),"-i","-","-codec:a","libmp3lame","-b:a","128k",str(out/"reading.mp3")],input=output,check=True)
               raw=(out/"reading.mp3").read_bytes()
-              (out/"alignment.json").write_text(json.dumps({"lines":lines,"times":result,"voice_id":voice,"model":model,"version":hashlib.sha256(raw).hexdigest()[:16],"sentence_bounds":bounds,"pace_stats":stats,"target_syllables_per_second":target_rate},ensure_ascii=False),encoding="utf-8")
+              (out/"alignment.json").write_text(json.dumps({"lines":lines,"times":result,"voice_id":voice,"model":model,"version":hashlib.sha256(raw).hexdigest()[:16],"sentence_bounds":bounds,"pace_stats":stats,"target_syllables_per_second":target_rate,"name_spans":name_spans,"name_synthesis_alias":"广毯","selected_take":trial,"pitch_screened_name_count":pitch_count},ensure_ascii=False),encoding="utf-8")
               print(f"Part {part}: {len(lines)} sentences, {len(output)/(2*rate):.2f} seconds")
           PY
       - name: Commit generated files
@@ -98,6 +189,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add assets/audio/chinese4h/unit3/chef/
           git diff --cached --quiet && exit 0
-          git commit -m "Generate five aligned Chef and Remi Ladaisy narrations"
+          git commit -m "Regenerate all five chef story parts with name pronunciation and Part 1 correction"
           git pull --rebase origin main
           git push origin main
