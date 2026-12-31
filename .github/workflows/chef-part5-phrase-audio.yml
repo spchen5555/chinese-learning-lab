@@ -1,4 +1,4 @@
-name: Rebuild Chef Part 5 marked phrases and loudness
+name: Rebuild Chef Part 5 marked tones and explicit yao zhe
 on:
   workflow_dispatch:
   push:
@@ -62,7 +62,10 @@ jobs:
               if tone==1:return -abs(change)*.35
               if tone==2:return max(-4,min(4,change))*.55
               if tone==4:return max(-4,min(4,-change))*.55
-              # Low/third tones are context dependent; do not penalize natural sandhi.
+              if tone==3:
+                  # Weak preference for a low/dipping or falling contour, not a required final rise.
+                  low=min(logs[1:-1]);dip=(logs[0]-low)
+                  return max(-1.5,min(2.0,dip))*.35
               return None
           # Synthesis-only homophone for the rare name; display stays 广坦.
           # Both underlying syllables are third tones; the first naturally rises before the second.
@@ -82,10 +85,10 @@ jobs:
           if lines!=old["lines"] or old["voice_id"]!=voice:raise ValueError("Unexpected previous reading or voice")
           original=decode((out/"reading.mp3").read_bytes())
           output=bytearray();result=[];bounds=[];stats=[];diagnostics=[]
-          phrases={0:["照片下面写着：","欢迎早餐店最受欢迎的客人——Remi！"],1:["Remi一边吃狗饼干，","一边开心地摇着尾巴，","高兴极了。"],2:["从那天开始，","广坦每天带着Remi来吃中式早餐。"],3:["不过，现在大家一看到他们，","就先跟Remi打招呼，","然后才跟广坦说话！"]}
+          phrases={0:["照片下面写着：","欢迎早餐店","最受欢迎的客人——Remi！"],1:["Remi一边吃狗饼干，","一边开心地","摇着尾巴，","高兴极了。"],2:["从那天开始，","广坦每天带着Remi","来吃中式早餐。"],3:["不过，","现在大家一看到他们，","就先跟Remi打招呼，","然后才跟广坦说话！"]}
           targets=phrases
-          focus={0:{"照":4,"片":4,"写":2,"着":3,"欢":1,"迎":2,"店":4,"最":4,"受":4,"客":4},1:{"一":4,"边":1,"干":1,"摇":2,"高":1,"兴":4,"极":2},2:{"从":2,"那":4,"天":1,"开":1,"广":2,"带":4,"中":1,"式":4,"餐":1},3:{"不":2,"过":4,"先":1,"招":1,"然":2,"后":4,"广":2,"说":1,"话":4}}
-          minimum={"写":0.34,"着":0.25,"欢":0.29,"迎":0.29,"惊":0.34,"照":0.3,"片":0.3}
+          focus={0:{"照":4,"片":4,"写":2,"着":3,"欢":1,"迎":2,"店":4,"最":4,"受":4,"客":4,"人":2},1:{"一":4,"边":1,"狗":2,"饼":3,"干":1,"摇":2,"着":3,"尾":3,"高":1,"兴":4,"极":2},2:{"从":2,"那":4,"天":1,"开":1,"广":2,"坦":3,"带":4,"中":1,"式":4,"早":3,"餐":1},3:{"不":2,"过":4,"先":1,"打":3,"招":1,"然":2,"后":4,"广":2,"坦":3,"说":1,"话":4}}
+          minimum={"写":0.3,"着":0.28,"摇":0.35,"欢":0.27,"迎":0.31,"照":0.28,"片":0.29,"狗":0.3,"饼":0.31,"干":0.29,"坦":0.32,"广":0.32,"招":0.31,"呼":0.18}
           def process(raw,filters):
               return subprocess.check_output(["ffmpeg","-v","error","-f","s16le","-ar",str(rate),"-ac","1","-i","-","-af",filters,"-f","s16le","-ar",str(rate),"-ac","1","-"],input=raw)
           def loudness(raw):
@@ -103,18 +106,19 @@ jobs:
               if math.isfinite(level):reference_levels.append(level)
           if not reference_levels:raise ValueError("Missing loudness reference")
           reference_lufs=statistics.median(reference_levels)
-          goal_lufs=reference_lufs+1
+          goal_lufs=float(old.get("target_lufs",reference_lufs+1))
           print("Reference LUFS",reference_lufs,"Target",goal_lufs)
           def make_phrase(phrase,i,k):
               base=spoken(phrase)
               # Pronunciation-only substitutions; the published text and offsets are untouched.
-              base=base.replace("写着","写者")
+              base=base.replace("写着","写者").replace("摇着","摇者")
               aliases=base.replace("广毯","广袒")
-              variants=[base,aliases,base]
+              variants=[(base,"eleven_multilingual_v2"),(aliases,"eleven_flash_v2_5"),(base,"eleven_flash_v2_5"),(aliases,"eleven_multilingual_v2")]
               candidates=[]
-              for trial,text in enumerate(variants):
+              for trial,(text,take_model) in enumerate(variants):
                   if len(text)!=len(phrase):raise ValueError("Alias length")
-                  payload={"text":text,"model_id":model,"voice_settings":{"stability":0.80,"similarity_boost":0.92,"style":0.0,"use_speaker_boost":True,"speed":0.76},"seed":20262300+i*100+k*10+trial}
+                  payload={"text":text,"model_id":take_model,"voice_settings":{"stability":0.80,"similarity_boost":0.92,"style":0.0,"use_speaker_boost":True,"speed":0.76},"seed":20262500+i*100+k*10+trial}
+                  if take_model=="eleven_flash_v2_5":payload["language_code"]="zh"
                   req=urllib.request.Request("https://api.elevenlabs.io/v1/text-to-speech/"+voice+"/with-timestamps?output_format=mp3_44100_128",data=json.dumps(payload,ensure_ascii=False).encode(),headers={"xi-api-key":os.environ["ELEVENLABS_API_KEY"],"Content-Type":"application/json"})
                   with urllib.request.urlopen(req,timeout=120) as res:data=json.load(res)
                   try:
@@ -127,18 +131,20 @@ jobs:
                       for j,c in enumerate(phrase):
                           if not ts[j]:continue
                           tone=focus[i].get(c)
+                          # 着 remains neutral in 带着; requested third tone only in 写着 and 摇着.
+                          if c=="着" and "写着" not in phrase and "摇着" not in phrase:tone=None
                           if tone:
                               q=contour_score(v,*ts[j],tone)
                               if q is not None:
                                   # The specifically marked syllables carry extra weight.
-                                  weight=4 if c in "惊喜吃写着" else 1
+                                  weight=5 if c in "摇写着" and (c!="着" or "摇着" in phrase or "写着" in phrase) else 2
                                   scores.extend([q]*weight);coverage+=1
                           if c in minimum:
                               d=ts[j][1]-ts[j][0]
                               scores.append(min(d/minimum[c],1.2)-1)
                       raw_level,_=loudness(raw)
                       projection=max(-1,min(1,(raw_level-reference_lufs)/6)) if math.isfinite(raw_level) else -1
-                      score=sum(scores)/max(1,len(scores))+.45*projection
+                      score=sum(scores)/max(1,len(scores))+.25*projection+.04*coverage
                       candidates.append((score,coverage,trial,raw,ts,active))
                   except ValueError as e:print("Phrase candidate rejected",e)
               if not candidates:raise ValueError("No aligned take: "+phrase)
@@ -177,7 +183,7 @@ jobs:
               gain_db=min(goal_lufs-level,-1.0-peak)
               chunk=process(chunk,f"volume={gain_db:.4f}dB")
               level,peak=loudness(chunk)
-              return chunk,ts,{"phrase":phrase,"take":trial,"pitch_measurements":coverage,"score":round(score,3),"after_lufs":level}
+              return chunk,ts,{"phrase":phrase,"take":trial,"model":variants[trial][1],"pitch_measurements":coverage,"score":round(score,3),"after_lufs":level}
           for i,line in enumerate(lines):
               if i not in targets:
                   left,right=old["sentence_bounds"][i];lo=round(left*rate);hi=round(right*rate)
@@ -223,7 +229,7 @@ jobs:
                   j=line.find("广坦",j+2)
           subprocess.run(["ffmpeg","-v","error","-y","-f","s16le","-ar",str(rate),"-ac","1","-i","-","-codec:a","libmp3lame","-b:a","128k",str(out/"reading.mp3")],input=output,check=True)
           raw=(out/"reading.mp3").read_bytes()
-          old.update({"times":result,"sentence_bounds":bounds,"pace_stats":stats,"name_spans":names,"version":hashlib.sha256(raw).hexdigest()[:16],"targeted_revision":diagnostics,"targeted_model":model,"targeted_method":"phrase-level-v2","reference_lufs":reference_lufs,"target_lufs":goal_lufs})
+          old.update({"times":result,"sentence_bounds":bounds,"pace_stats":stats,"name_spans":names,"version":hashlib.sha256(raw).hexdigest()[:16],"targeted_revision":diagnostics,"targeted_model":"mixed multilingual-v2 and flash-v2.5","targeted_method":"phrase-level-explicit-zhe-v3","reference_lufs":reference_lufs,"target_lufs":goal_lufs})
           (out/"alignment.json").write_text(json.dumps(old,ensure_ascii=False),encoding="utf-8")
           print(json.dumps(diagnostics,ensure_ascii=False))
           PY
@@ -233,6 +239,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add assets/audio/chinese4h/unit3/chef/part5/
           git diff --cached --quiet && exit 0
-          git commit -m "Rebuild Part 5 marked phrases and match reference loudness"
+          git commit -m "Rebuild Part 5 marked tones including 摇着; retain matched loudness"
           git pull --rebase origin main
           git push origin main
