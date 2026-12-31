@@ -1,0 +1,58 @@
+name: Generate Da Xue reading audio
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/daxue-reading-audio.yml'
+permissions:
+  contents: write
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate audio and alignment
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: |
+          python - <<'PY'
+          import urllib.request, json, base64, pathlib, os, difflib
+          lines = [
+            "大雪是冬天的第三个节气。",
+            "大雪一般在国历十二月六日到八日左右。",
+            "大雪到了，天气越来越冷。",
+            "早上，天亮得越来越晚。",
+            "下午，天黑得越来越早。",
+            "白天越来越短，晚上越来越长。",
+            "虽然这个节气叫“大雪”，但是不一定会下雪。",
+            "天气冷了，我们穿上厚衣服，吃热的食物，喝热汤热茶。",
+            "晚上，我们用热水洗澡，然后早点儿休息，早点儿上床睡觉。"
+          ]
+          passage = "\n".join(lines)
+          payload = {"text":passage,"model_id":"eleven_multilingual_v2","voice_settings":{"stability":0.75,"similarity_boost":0.85,"style":0.0,"use_speaker_boost":True}}
+          request=urllib.request.Request("https://api.elevenlabs.io/v1/text-to-speech/8RCmdqih4CKjJ7Bd3ZxT/with-timestamps?output_format=mp3_44100_128", data=json.dumps(payload,ensure_ascii=False).encode(),headers={"xi-api-key":os.environ["ELEVENLABS_API_KEY"],"Content-Type":"application/json"})
+          with urllib.request.urlopen(request,timeout=120) as res: data=json.load(res)
+          a=data["alignment"]
+          chars=a["characters"]; starts=a["character_start_times_seconds"]; ends=a["character_end_times_seconds"]
+          actual="".join(chars)
+          mapping={}
+          for block in difflib.SequenceMatcher(None,passage,actual,autojunk=False).get_matching_blocks():
+              for i in range(block.size): mapping[block.a+i]=block.b+i
+          if any(i not in mapping for i,c in enumerate(passage) if '\u4e00'<=c<='\u9fff'): raise ValueError("Alignment does not cover all Chinese characters")
+          result=[]; offset=0
+          for line in lines:
+              result.append([ [starts[mapping[offset+i]],ends[mapping[offset+i]]] if offset+i in mapping else None for i in range(len(line)) ])
+              offset+=len(line)+1
+          out=pathlib.Path("assets/audio/chinese4h/unit3/daxue");out.mkdir(parents=True,exist_ok=True)
+          (out/"reading.mp3").write_bytes(base64.b64decode(data["audio_base64"]))
+          (out/"alignment.json").write_text(json.dumps({"lines":lines,"times":result},ensure_ascii=False),encoding="utf-8")
+          PY
+      - name: Commit generated files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/audio/chinese4h/unit3/daxue/
+          git diff --cached --quiet && exit 0
+          git commit -m "Add Da Xue Ladaisy audio and word alignment"
+          git pull --rebase origin main
+          git push origin main
