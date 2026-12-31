@@ -1,0 +1,103 @@
+name: Generate Chef and Remi reading audio
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/chef-reading-audio.yml'
+      - 'audio-requests/chef-story.json'
+permissions:
+  contents: write
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensure ffmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+      - name: Generate five Ladaisy story parts and align
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import urllib.request,json,base64,pathlib,os,difflib,hashlib,subprocess,array,math,sys
+          request=json.loads(pathlib.Path("audio-requests/chef-story.json").read_text())
+          voice=request["voice"];model="eleven_multilingual_v2";rate=44100;target_rate=3.10
+          def decode(raw):
+              return subprocess.check_output(["ffmpeg","-v","error","-i","-","-f","s16le","-ac","1","-ar",str(rate),"-"],input=raw)
+          def samples(raw):
+              a=array.array("h");a.frombytes(raw)
+              if sys.byteorder!="little":a.byteswap()
+              return a
+          def encode(a):
+              if sys.byteorder!="little":a.byteswap()
+              return a.tobytes()
+          for part,lines in enumerate(request["parts"],1):
+              passage="\n".join(lines)
+              payload={"text":passage,"model_id":model,"voice_settings":{"stability":0.80,"similarity_boost":0.90,"style":0.0,"use_speaker_boost":True,"speed":0.76}}
+              req=urllib.request.Request("https://api.elevenlabs.io/v1/text-to-speech/"+voice+"/with-timestamps?output_format=mp3_44100_128",data=json.dumps(payload,ensure_ascii=False).encode(),headers={"xi-api-key":os.environ["ELEVENLABS_API_KEY"],"Content-Type":"application/json"})
+              with urllib.request.urlopen(req,timeout=180) as res:data=json.load(res)
+              a=data["alignment"];actual="".join(a["characters"]);starts=a["character_start_times_seconds"];ends=a["character_end_times_seconds"];mapping={}
+              for b in difflib.SequenceMatcher(None,passage,actual,autojunk=False).get_matching_blocks():
+                  for j in range(b.size):mapping[b.a+j]=b.b+j
+              if any(i not in mapping for i,c in enumerate(passage) if c.isalnum()):raise ValueError("Unaligned text in part "+str(part))
+              pcm=decode(base64.b64decode(data["audio_base64"]))
+              aligned=[];offset=0
+              for line in lines:
+                  times=[[starts[mapping[offset+j]],ends[mapping[offset+j]]] if offset+j in mapping else None for j in range(len(line))]
+                  speech=[x for c,x in zip(line,times) if c.isalnum() and x]
+                  if not speech:raise ValueError("Empty sentence")
+                  aligned.append((times,speech[0][0],speech[-1][1]))
+                  offset+=len(line)+1
+              output=bytearray();result=[];stats=[];bounds=[]
+              for i,(times,first,last) in enumerate(aligned):
+                  left=max(0,first-.12);right=min(len(pcm)/(2*rate),last+.18)
+                  if i:left=max(left,(aligned[i-1][2]+first)/2)
+                  if i+1<len(aligned):right=min(right,(last+aligned[i+1][1])/2)
+                  lo=round(left*rate);hi=round(right*rate)
+                  if hi<=lo:raise ValueError("Invalid audio interval")
+                  chunk=pcm[2*lo:2*hi];shift=lo/rate
+                  times=[[max(0,x[0]-shift),min((hi-lo)/rate,max(0,x[1]-shift))] if x and x[1]>shift and x[0]<(hi/rate) else None for x in times]
+                  speech=[x for c,x in zip(lines[i],times) if c.isalnum() and x]
+                  syllables=sum("\u4e00"<=c<="\u9fff" for c in lines[i])+2*lines[i].count("Remi")
+                  duration=sum(max(0,x[1]-x[0]) for x in speech)
+                  before=syllables/max(.01,duration)
+                  stretch=max(.80,min(1.40,before/target_rate))
+                  scale=1.0
+                  if abs(stretch-1)>.025:
+                      old=len(chunk)
+                      chunk=subprocess.check_output(["ffmpeg","-v","error","-f","s16le","-ar",str(rate),"-ac","1","-i","-","-af",f"atempo={1/stretch:.8f}","-f","s16le","-ar",str(rate),"-ac","1","-"],input=chunk)
+                      scale=len(chunk)/old
+                      times=[[x[0]*scale,x[1]*scale] if x else None for x in times]
+                  v=samples(chunk);win=round(rate*.02)
+                  power=[sum(float(x)*x for x in v[j:j+win])/len(v[j:j+win]) for j in range(0,len(v),win)]
+                  top=max(power)
+                  if top<=0:raise ValueError("Silent segment")
+                  active=[p for p in power if p>=top*.00316227766];rms=math.sqrt(sum(active)/len(active))
+                  gain=min(32767*10**(-20/20)/rms,32767*10**(-1/20)/max(1,max(abs(x) for x in v)))
+                  chunk=encode(array.array("h",(max(-32768,min(32767,round(x*gain))) for x in v)))
+                  shift=len(output)/(2*rate)
+                  result.append([[round(x[0]+shift,4),round(x[1]+shift,4)] if x else None for x in times])
+                  if any(x is None for c,x in zip(lines[i],result[-1]) if c.isalnum()):raise ValueError("Incomplete sentence alignment")
+                  bounds.append([round(shift,4),round(shift+len(chunk)/(2*rate),4)])
+                  stats.append({"sentence":i+1,"before_syllables_per_second":round(before,3),"after_syllables_per_second":round(before/scale,3),"after_dbfs":round(20*math.log10(rms*gain/32767),2)})
+                  output.extend(chunk);output.extend(bytes(2*round(rate*.32)))
+              out=pathlib.Path(f"assets/audio/chinese4h/unit3/chef/part{part}");out.mkdir(parents=True,exist_ok=True)
+              subprocess.run(["ffmpeg","-v","error","-y","-f","s16le","-ac","1","-ar",str(rate),"-i","-","-codec:a","libmp3lame","-b:a","128k",str(out/"reading.mp3")],input=output,check=True)
+              raw=(out/"reading.mp3").read_bytes()
+              (out/"alignment.json").write_text(json.dumps({"lines":lines,"times":result,"voice_id":voice,"model":model,"version":hashlib.sha256(raw).hexdigest()[:16],"sentence_bounds":bounds,"pace_stats":stats,"target_syllables_per_second":target_rate},ensure_ascii=False),encoding="utf-8")
+              print(f"Part {part}: {len(lines)} sentences, {len(output)/(2*rate):.2f} seconds")
+          PY
+      - name: Commit generated files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/audio/chinese4h/unit3/chef/
+          git diff --cached --quiet && exit 0
+          git commit -m "Generate five aligned Chef and Remi Ladaisy narrations"
+          git pull --rebase origin main
+          git push origin main
