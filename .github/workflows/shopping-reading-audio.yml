@@ -24,8 +24,8 @@ jobs:
         run: |
           python3 - <<'PY'
           import os,json,urllib.request,base64,pathlib,subprocess,difflib,hashlib,tempfile
-          items = [["旁白","周末，杰克和莉萨去购物中心买衣服。"],["旁白","他们想买一些新衣服。"],["旁白","购物中心有很多商品，而且今天打折。"],["店员","你好，我是店员。"],["店员","这件外套很受欢迎，要不要试一试？"],["顾客","你好，我想试穿这件外套。"],["旁白","杰克试穿了这件外套。"],["顾客","我觉得很合适！"],["店员","太棒了，今天打八折！"],["旁白","这件外套原价五百元，打折后的价钱是四百元。"],["顾客","哎呀，我的钱不够！"],["旁白","莉萨告诉杰克，他可以刷卡。"],["顾客","可以刷卡吗？"],["店员","可以刷卡，请到这边付钱。"],["旁白","最后，他们买到了又喜欢又合适的外套。"]]
-          voices = {"旁白":"8RCmdqih4CKjJ7Bd3ZxT","顾客":"j2FxFb20sd3xlm2pRaM5","店员":"sWFjfLoPg7p07sMt2Cfl"}
+          items = [["旁白","周末，两个同学去购物中心买衣服。"],["旁白","他们想买一些新衣服。"],["Jack","哇！"],["Jack","这里有很多商品，而且今天打折！"],["店员","你好！"],["店员","我是店员。"],["店员","这件外套很受欢迎，要不要试一试？"],["Jack","你好，我想试穿这件外套。"],["Lisa","我觉得很合适！"],["店员","太棒了！"],["店员","今天打八折！"],["Jack","哎呀，我的钱不够！"],["Lisa","没关系，你可以刷卡！"],["Jack","可以刷卡吗？"],["店员","可以刷卡。"],["店员","请到这边付钱。"],["旁白","最后，他们去付钱，买到了又喜欢又合适的外套。"]]
+          voices = {"旁白":"8RCmdqih4CKjJ7Bd3ZxT","Jack":"j2FxFb20sd3xlm2pRaM5","Lisa":"bhJUNIXWQQ94l8eI2VUf","店员":"sWFjfLoPg7p07sMt2Cfl"}
           rate=44100
           lines=[t for _,t in items]
           segments={}
@@ -81,6 +81,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add assets/audio/chinese4h/unit3/shopping/
           git diff --cached --quiet && exit 0
-          git commit -m "Add shopping narrator and two-speaker dialogue audio with alignment"
+          git commit -m "Regenerate original shopping comic dialogue with role-specific aligned audio"
           git pull --rebase origin main
           git push origin main
