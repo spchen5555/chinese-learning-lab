@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="680" viewBox="0 0 1100 680" role="img" aria-labelledby="title desc">
+<title id="title">夏天应该做什么？</title><desc id="desc">发件人：张红。邮件主题：夏天应该做什么？我今年六月高中毕业，秋天就要上大学了。我想主修中文，可是还没去过中国。今年夏天有两个去中国的好机会：一个是在北京参加六个星期的语言学习项目，另一个是在上海的一家电脑公司实习。你觉得我选哪一个比较好？为什么？另外，请告诉我，你夏天打算做什么。</desc>
+<defs><linearGradient id="bar" x2="1" y2="0"><stop stop-color="#294b94"/><stop offset="1" stop-color="#a7b7db"/></linearGradient></defs>
+<rect width="1100" height="680" fill="#f0eee4"/><rect x="12" y="12" width="1076" height="656" rx="3" fill="#d7d7d0" stroke="#55564f" stroke-width="3"/>
+<rect x="19" y="19" width="1062" height="44" fill="url(#bar)" stroke="#747d9b" stroke-width="2"/>
+<g transform="translate(35 28)" stroke="#312c1e" stroke-width="2.4" fill="#f9e8a0"><rect width="36" height="25" rx="1"/><path d="M0 0 18 15 36 0" fill="none"/></g>
+<g fill="#e7e7d4" stroke="#494a43" stroke-width="2"><rect x="990" y="26" width="23" height="25"/><rect x="1017" y="26" width="23" height="25"/><rect x="1044" y="26" width="23" height="25"/></g>
+<g stroke="#32342f" stroke-width="2.8" fill="none"><path d="M995 45h13"/><rect x="1022" y="31" width="13" height="13"/><path d="m1049 31 13 14m0-14-13 14"/></g>
+<rect x="24" y="72" width="1052" height="144" fill="#fff" stroke="#666960" stroke-width="2.5"/>
+<rect x="24" y="227" width="1052" height="430" fill="#fff" stroke="#666960" stroke-width="2.5"/>
+<g font-family="'Microsoft YaHei','PingFang SC','Noto Sans CJK SC','Noto Sans SC','SimHei',sans-serif" font-size="40" font-weight="500" fill="#161616" lang="zh-Hans">
+<text x="49" y="131">发件人：<tspan x="285">张红</tspan></text>
+<text x="49" y="187">邮件主题：<tspan x="285">夏天应该做什么？</tspan></text>
+<text x="49" y="289">我今年六月高中毕业，秋天就要上大学了。</text>
+<text x="49" y="344">我想主修中文，可是还没去过中国。今年夏</text>
+<text x="49" y="399">天有两个去中国的好机会：一个是在北京参</text>
+<text x="49" y="454">加六个星期的语言学习项目，另一个是在上</text>
+<text x="49" y="509">海的一家电脑公司实习。你觉得我选哪一个</text>
+<text x="49" y="564">比较好？为什么？另外，请告诉我，你夏天</text>
+<text x="49" y="619">打算做什么。</text>
+</g></svg>
