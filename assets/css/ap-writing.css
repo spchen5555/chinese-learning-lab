@@ -20,3 +20,26 @@
 .writing-page #before-start button{margin:0 0 5px}
 .writing-page #feedback{font-size:.9rem;font-weight:700;color:#603a30}
 @media(max-width:820px){.writing-page .writing-grid{grid-template-columns:1fr}}
+
+/* Compact directions and prioritize the original email prompt. */
+.student-page.ap-course.writing-page{padding:clamp(10px,2vw,30px)}
+.writing-page .panel{max-width:1450px;padding:clamp(14px,2.4vw,32px)}
+.writing-page .brand{margin-bottom:8px}
+.writing-page .back-unit{padding:8px 14px;margin-bottom:10px}
+.writing-page .course-art{height:clamp(65px,8vw,105px);margin-bottom:12px}
+.writing-page h1{font-size:clamp(1.8rem,3.2vw,2.6rem);margin:5px 0 12px}
+.writing-page .directions{padding:12px 16px;font-size:.83rem;line-height:1.45}
+.writing-page .directions h2{font-size:1rem;line-height:1.35}
+.writing-page .directions p{margin:5px 0}
+.writing-page .directions ul{margin:4px 0 0;padding-left:1.2em;line-height:1.45;columns:2;column-gap:28px}
+.writing-page .directions li{break-inside:avoid;margin:0 0 3px}
+.writing-page .directions li+li{margin-top:0}
+.writing-page .writing-grid{grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);gap:14px;margin-top:12px;align-items:start}
+.writing-page .writing-card{padding:clamp(10px,1.4vw,18px)}
+.writing-page .writing-card h2{font-size:1.15rem;margin-bottom:9px}
+.writing-page .email-prompt{width:100%;max-width:none;height:auto;object-fit:contain}
+.writing-page textarea{min-height:clamp(330px,35vw,510px);font-size:1.2rem}
+.writing-page #before-start{font-size:.82rem;line-height:1.45;margin-bottom:9px}
+.writing-page #before-start p{margin:0 0 8px}
+.writing-page #before-start button{padding:9px 14px;margin-bottom:3px}
+@media(max-width:820px){.writing-page .writing-grid{grid-template-columns:1fr}.writing-page .directions ul{columns:1}.writing-page .course-art{height:72px}.writing-page textarea{min-height:330px}}
