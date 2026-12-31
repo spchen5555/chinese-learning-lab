@@ -29,7 +29,9 @@ jobs:
           voice="8RCmdqih4CKjJ7Bd3ZxT"
           model="eleven_flash_v2_5"
           rate=44100
-          targets={"吨":0.40,"中心":0.68,"万":0.38,"点灯仪式":1.45}
+          targets={"吨":0.35,"中心":0.65,"万":0.34,"点灯仪式":1.35,"亮着":0.60,"跨年夜":0.90}
+          target_rate=3.25
+          pace_stats=[]
           out=pathlib.Path("assets/audio/chinese4h/unit3/rockefeller")
           out.mkdir(parents=True,exist_ok=True)
           assembled=bytearray(); result=[]; stats=[]; sentence_bounds=[]
@@ -43,6 +45,11 @@ jobs:
           for n,row in enumerate(tokens):
               # Keep original displayed text. The homophone 顿 forces the requested fourth-tone reading of 吨.
               spoken_row=[numbers.get(t,"顿" if t=="吨" else t) for t in row]
+              if n==5:
+                  # Give the time expressions clear clause boundaries, while preserving every displayed word.
+                  spoken_row=[t+"，" if d in ("圣诞节","跨年夜") else t for d,t in zip(row,spoken_row)]
+                  first_comma=spoken_row.index("，")
+                  spoken_row[first_comma]="。"
               text="".join(spoken_row)
               payload={"text":text,"model_id":model,"language_code":"zh","voice_settings":{"stability":0.78,"similarity_boost":0.90,"style":0.0,"use_speaker_boost":True,"speed":0.75}}
               req=urllib.request.Request("https://api.elevenlabs.io/v1/text-to-speech/"+voice+"/with-timestamps?output_format=mp3_44100_128",data=json.dumps(payload,ensure_ascii=False).encode(),headers={"xi-api-key":os.environ["ELEVENLABS_API_KEY"],"Content-Type":"application/json"})
@@ -57,7 +64,9 @@ jobs:
               times=[];offset=0
               for display,spoken in zip(row,spoken_row):
                   rr=[[starts[mapping[offset+i]],ends[mapping[offset+i]]] if offset+i in mapping else None for i in range(len(spoken))]
-                  if len(display)==len(spoken):
+                  if spoken==display+"，":
+                      times.extend(rr[:len(display)])
+                  elif len(display)==len(spoken):
                       times.extend(rr)
                   else:
                       covered=[x for x in rr if x]
@@ -67,8 +76,14 @@ jobs:
               if len(times)!=len(lines[n]):raise ValueError("Alignment length mismatch")
               raw=base64.b64decode(data["audio_base64"])
               pcm=subprocess.check_output(["ffmpeg","-v","error","-i","-","-f","s16le","-ac","1","-ar",str(rate),"-"],input=raw)
-              # Lengthen target-bearing sentences only where timing is too short, preserving pitch.
-              stretch=1.0
+              # Count spoken syllables (expanded numbers and LED letters), excluding punctuation and pauses.
+              spoken_intervals=[(starts[mapping[i]],ends[mapping[i]]) for i,c in enumerate(text) if i in mapping and c.isalnum()]
+              speech_seconds=sum(max(0,b-a) for a,b in spoken_intervals)
+              syllables=len(spoken_intervals)
+              if speech_seconds<=0 or not syllables:raise ValueError("No measured speaking rate")
+              before_rate=syllables/speech_seconds
+              pace_stretch=before_rate/target_rate
+              stretch=pace_stretch
               for word,minimum in targets.items():
                   pos=lines[n].find(word)
                   while pos>=0:
@@ -78,12 +93,16 @@ jobs:
                       if duration<=0:raise ValueError("Invalid duration "+word)
                       stretch=max(stretch,minimum/duration)
                       pos=lines[n].find(word,pos+len(word))
-              stretch=min(stretch,1.30)
-              if stretch>1.025:
+              # Limit extra slowing for target words, so one sentence cannot become disproportionately slow.
+              stretch=max(0.70,min(1.45,pace_stretch*1.12,stretch))
+              scale=1.0
+              if abs(stretch-1)>0.025:
                   prev=len(pcm)
                   pcm=subprocess.check_output(["ffmpeg","-v","error","-f","s16le","-ar",str(rate),"-ac","1","-i","-","-af",f"atempo={1/stretch:.8f}","-f","s16le","-ar",str(rate),"-ac","1","-"],input=pcm)
                   scale=len(pcm)/prev
                   times=[[x[0]*scale,x[1]*scale] if x else None for x in times]
+              pace_entry={"sentence":n+1,"syllables":syllables,"before_syllables_per_second":round(before_rate,3),"after_syllables_per_second":round(before_rate/scale,3),"tempo_factor":round(1/scale,3)}
+              pace_stats.append(pace_entry);print(json.dumps(pace_entry))
               samples=pcm_array(pcm)
               speech=[x for c,x in zip(lines[n],times) if x and c.isalnum()]
               if not speech:raise ValueError("No aligned speech")
@@ -118,7 +137,7 @@ jobs:
                       pos=line.find(word,pos+len(word))
           subprocess.run(["ffmpeg","-v","error","-y","-f","s16le","-ar",str(rate),"-ac","1","-i","-","-codec:a","libmp3lame","-b:a","128k",str(out/"reading.mp3")],input=assembled,check=True)
           raw=(out/"reading.mp3").read_bytes()
-          (out/"alignment.json").write_text(json.dumps({"lines":lines,"times":result,"version":hashlib.sha256(raw).hexdigest()[:16],"model":model,"language":"zh","voice_id":voice,"sentence_bounds":sentence_bounds,"level_stats":stats},ensure_ascii=False),encoding="utf-8")
+          (out/"alignment.json").write_text(json.dumps({"lines":lines,"times":result,"version":hashlib.sha256(raw).hexdigest()[:16],"model":model,"language":"zh","voice_id":voice,"sentence_bounds":sentence_bounds,"level_stats":stats,"pace_stats":pace_stats,"target_syllables_per_second":target_rate},ensure_ascii=False),encoding="utf-8")
           PY
       - name: Commit generated files
         run: |
@@ -126,6 +145,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add assets/audio/chinese4h/unit3/rockefeller/
           git diff --cached --quiet && exit 0
-          git commit -m "Regenerate Rockefeller Ladaisy narration with consistent sentence volume and targeted tones"
+          git commit -m "Regenerate Rockefeller narration with consistent syllable pacing and sentence six pronunciation"
           git pull --rebase origin main
           git push origin main
