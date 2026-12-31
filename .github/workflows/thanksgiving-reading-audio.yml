@@ -1,0 +1,141 @@
+name: Generate Thanksgiving Parade reading audio
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/thanksgiving-reading-audio.yml'
+permissions:
+  contents: write
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensure ffmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+      - name: Generate individual Ladaisy sentences and normalize volume
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import urllib.request,json,base64,pathlib,os,difflib,hashlib,subprocess,array,math,sys
+          tokens = [["今年","纽约市","的","感恩节游行","从","第七十七街","开始","。"],["先","往南走","。"],["然后","，","到","了","第五十九街","的","路口","往左拐","，","往前走","。"],["在","第六大道","往右拐","，","往南走","。"],["最后","，","在","Macy’s","结束","。"],["你","打算","去","纽约","或者","在家","看","一年一度","的","Macy’s","感恩节游行","吗","？"]]
+          lines=["".join(row) for row in tokens]
+          numbers={"11":"十一","7":"七","75":"七十五","5":"五","12":"十二","2":"二","24":"二十四","9":"九"}
+          voice="8RCmdqih4CKjJ7Bd3ZxT"
+          model="eleven_multilingual_v2"
+          rate=44100
+          targets={"感恩节游行":1.50,"往南走":0.95,"第七十七街":1.50,"第五十九街":1.50,"路口":0.60,"往左拐":0.95,"往前走":0.95,"第六大道":1.20,"往右拐":0.95,"结束":0.60,"打算":0.60,"或者":0.60,"一年一度":1.20}
+          target_rate=3.25
+          pace_stats=[]
+          out=pathlib.Path("assets/audio/chinese4h/unit3/thanksgiving")
+          out.mkdir(parents=True,exist_ok=True)
+          assembled=bytearray(); result=[]; stats=[]; sentence_bounds=[]
+          def pcm_array(raw):
+              a=array.array("h");a.frombytes(raw)
+              if sys.byteorder!="little":a.byteswap()
+              return a
+          def pcm_bytes(a):
+              if sys.byteorder!="little":a.byteswap()
+              return a.tobytes()
+          for n,row in enumerate(tokens):
+              # Keep the English proper name on screen and in speech; standard ASCII apostrophe for synthesis.
+              spoken_row=[t.replace("Macy’s","Macy's") for t in row]
+              text="".join(spoken_row)
+              payload={"text":text,"model_id":model,"voice_settings":{"stability":0.82,"similarity_boost":0.90,"style":0.0,"use_speaker_boost":True,"speed":0.82}}
+              if n:payload["previous_text"]=lines[n-1]
+              if n+1<len(lines):payload["next_text"]=lines[n+1]
+              req=urllib.request.Request("https://api.elevenlabs.io/v1/text-to-speech/"+voice+"/with-timestamps?output_format=mp3_44100_128",data=json.dumps(payload,ensure_ascii=False).encode(),headers={"xi-api-key":os.environ["ELEVENLABS_API_KEY"],"Content-Type":"application/json"})
+              with urllib.request.urlopen(req,timeout=120) as res: data=json.load(res)
+              a=data["alignment"]
+              starts=a["character_start_times_seconds"]; ends=a["character_end_times_seconds"]
+              actual="".join(a["characters"])
+              mapping={}
+              for b in difflib.SequenceMatcher(None,text,actual,autojunk=False).get_matching_blocks():
+                  for j in range(b.size):mapping[b.a+j]=b.b+j
+              if any(i not in mapping for i,c in enumerate(text) if "\u4e00"<=c<="\u9fff"):raise ValueError("Missing Chinese alignment in sentence "+str(n+1))
+              times=[];offset=0
+              for display,spoken in zip(row,spoken_row):
+                  rr=[[starts[mapping[offset+i]],ends[mapping[offset+i]]] if offset+i in mapping else None for i in range(len(spoken))]
+                  if len(display)!=len(spoken):raise ValueError("Token alignment length mismatch")
+                  times.extend(rr)
+                  offset+=len(spoken)
+              if len(times)!=len(lines[n]):raise ValueError("Alignment length mismatch")
+              raw=base64.b64decode(data["audio_base64"])
+              pcm=subprocess.check_output(["ffmpeg","-v","error","-i","-","-f","s16le","-ac","1","-ar",str(rate),"-"],input=raw)
+              # Count spoken syllables (expanded numbers and LED letters), excluding punctuation and pauses.
+              spoken_intervals=[(starts[mapping[i]],ends[mapping[i]]) for i,c in enumerate(text) if i in mapping and c.isalnum()]
+              speech_seconds=sum(max(0,b-a) for a,b in spoken_intervals)
+              syllables=sum(2 if t=="Macy's" else sum(c.isalnum() for c in t) for t in spoken_row)
+              if speech_seconds<=0 or not syllables:raise ValueError("No measured speaking rate")
+              before_rate=syllables/speech_seconds
+              pace_stretch=before_rate/target_rate
+              stretch=pace_stretch
+              for word,minimum in targets.items():
+                  pos=lines[n].find(word)
+                  while pos>=0:
+                      rr=times[pos:pos+len(word)]
+                      if any(x is None for x in rr):raise ValueError("Missing target "+word)
+                      duration=rr[-1][1]-rr[0][0]
+                      if duration<=0:raise ValueError("Invalid duration "+word)
+                      stretch=max(stretch,minimum/duration)
+                      pos=lines[n].find(word,pos+len(word))
+              # Limit extra slowing for target words, so one sentence cannot become disproportionately slow.
+              stretch=max(0.70,min(1.45,pace_stretch*1.08,stretch))
+              scale=1.0
+              if abs(stretch-1)>0.025:
+                  prev=len(pcm)
+                  pcm=subprocess.check_output(["ffmpeg","-v","error","-f","s16le","-ar",str(rate),"-ac","1","-i","-","-af",f"atempo={1/stretch:.8f}","-f","s16le","-ar",str(rate),"-ac","1","-"],input=pcm)
+                  scale=len(pcm)/prev
+                  times=[[x[0]*scale,x[1]*scale] if x else None for x in times]
+              pace_entry={"sentence":n+1,"syllables":syllables,"before_syllables_per_second":round(before_rate,3),"after_syllables_per_second":round(before_rate/scale,3),"tempo_factor":round(1/scale,3)}
+              pace_stats.append(pace_entry);print(json.dumps(pace_entry))
+              samples=pcm_array(pcm)
+              speech=[x for c,x in zip(lines[n],times) if x and c.isalnum()]
+              if not speech:raise ValueError("No aligned speech")
+              lo=max(0,int(speech[0][0]*rate));hi=min(len(samples),math.ceil(speech[-1][1]*rate))
+              if hi<=lo:raise ValueError("Empty speech interval")
+              # Measure voiced/active 20 ms windows instead of including pauses and trailing silence.
+              window=round(rate*.02)
+              windows=[sum(float(s)*s for s in samples[j:min(j+window,hi)])/max(1,min(j+window,hi)-j) for j in range(lo,hi,window)]
+              top=max(windows)
+              if top<=0:raise ValueError("Silent sentence")
+              active=[v for v in windows if v>=top*0.00316227766]
+              rms=math.sqrt(sum(active)/len(active))
+              peak=max(abs(s) for s in samples)
+              gain=min((32767*10**(-20/20))/rms, (32767*10**(-1/20))/max(1,peak))
+              scaled=array.array("h",(max(-32768,min(32767,round(s*gain))) for s in samples))
+              pcm=pcm_bytes(scaled)
+              before=20*math.log10(rms/32767)
+              after=before+20*math.log10(gain)
+              shift=len(assembled)/(2*rate)
+              result.append([[round(x[0]+shift,4),round(x[1]+shift,4)] if x else None for x in times])
+              sentence_bounds.append([round(shift,4),round(shift+len(pcm)/(2*rate),4)])
+              entry={"sentence":n+1,"before_dbfs":round(before,2),"after_dbfs":round(after,2),"gain_db":round(20*math.log10(gain),2)}
+              stats.append(entry);print(json.dumps(entry))
+              assembled.extend(pcm)
+              assembled.extend(bytes(2*round(rate*.35)))
+          for word in targets:
+              for n,line in enumerate(lines):
+                  pos=line.find(word)
+                  while pos>=0:
+                      rr=result[n][pos:pos+len(word)]
+                      print(f"{word} sentence {n+1}: {rr[-1][1]-rr[0][0]:.3f}s")
+                      pos=line.find(word,pos+len(word))
+          subprocess.run(["ffmpeg","-v","error","-y","-f","s16le","-ar",str(rate),"-ac","1","-i","-","-codec:a","libmp3lame","-b:a","128k",str(out/"reading.mp3")],input=assembled,check=True)
+          raw=(out/"reading.mp3").read_bytes()
+          (out/"alignment.json").write_text(json.dumps({"lines":lines,"times":result,"version":hashlib.sha256(raw).hexdigest()[:16],"model":model,"language":"zh","voice_id":voice,"sentence_bounds":sentence_bounds,"level_stats":stats,"pace_stats":pace_stats,"target_syllables_per_second":target_rate},ensure_ascii=False),encoding="utf-8")
+          PY
+      - name: Commit generated files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/audio/chinese4h/unit3/thanksgiving/
+          git diff --cached --quiet && exit 0
+          git commit -m "Generate Thanksgiving parade Ladaisy narration with normalized pace, volume and aligned text"
+          git pull --rebase origin main
+          git push origin main
