@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>听歌填词: 买买买，打八折！ | Chinese 4 Honors · Unit 3 | 中文学习工作室 · Chinese Learning Lab</title>
+<link rel="stylesheet" href="../assets/css/chinese4h-login.css">
+<link rel="stylesheet" href="../assets/css/chinese4h-student.css">
+<script defer src="../assets/js/chinese4h-config.js"></script>
+<script defer src="../assets/js/chinese4h-login.js"></script>
+<style>
+.song-page .panel{max-width:1200px;padding:clamp(15px,3vw,35px)}
+.song-page .course-actions{justify-content:space-between;align-items:center;margin:0 0 16px}
+.song-page .unit-link{margin:0;color:#fff8e8;font-weight:700}
+.eyebrow{font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;font-weight:750;color:#633517}
+.song-page h1{font-size:clamp(2rem,4vw,3rem);margin:8px 0 16px}
+.song-hero{display:flex;align-items:center;justify-content:space-between;gap:16px;overflow:hidden;background:linear-gradient(110deg,#102b3d,#24566a);color:#fff8e8;border:1px solid #d2ae71;border-radius:12px;padding:20px clamp(18px,3vw,32px)}
+.song-hero h2{font-size:clamp(1.8rem,4vw,2.8rem);margin:0 0 4px;color:#fff8e8}
+.song-hero p{margin:0;color:#f6e4b7}
+.song-hero svg{width:30%;max-width:200px;flex-shrink:0}
+.directions{margin:16px 0;font-size:1rem}.directions p{margin:6px 0}
+.song-box{border:1px solid var(--line);border-radius:12px;background:#fffdf7;padding:16px;margin:14px 0;min-width:0}
+.song-box h2{margin:0 0 10px;font-size:1.35rem}
+.controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.song-page button,.song-page select{width:auto;margin:0;padding:8px 12px;font:inherit;font-size:.94rem}
+.song-page button{font-weight:700}.song-page button:disabled{cursor:not-allowed}
+.controls label{display:inline;margin:0 0 0 5px;font-size:.88rem}
+.song-page audio{width:100%;display:block;margin:10px 0 3px}
+.hint{font-size:.88rem;color:#52636a;margin:8px 0}
+#audio-status{color:#8c341e}
+#local-audio{max-width:100%;font-size:.9rem;padding:7px}
+.bank-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.bank-heading h2{margin:0}
+.word-bank{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.word-bank span{font:700 1.15rem/1.4 "Noto Sans SC","Microsoft YaHei",sans-serif;background:#f8e9cd;border:1px solid #e3d3ad;border-radius:7px;padding:6px 12px}
+.lyric-heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.lyric-heading h2{margin:0}
+.lyrics-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;--lyric-size:23px}
+.lyric-column{display:grid;gap:14px;align-content:start;min-width:0}
+.verse{background:#fffaf0;border:1px solid #e3d3ad;border-radius:9px;padding:14px;min-width:0}
+.verse h3{font-size:1rem;margin:0 0 10px;color:#633517;border-bottom:1px solid #e3d3ad;padding-bottom:7px}
+.lyric-line{font:var(--lyric-size)/2.05 "Noto Sans SC","Microsoft YaHei","PingFang SC",sans-serif;margin:3px 0;overflow-wrap:anywhere}
+.blank{display:inline-flex;align-items:center;gap:3px;vertical-align:middle;white-space:nowrap;max-width:100%;font-size:inherit;line-height:1.4;margin:2px 2px}
+.blank-num{font:700 .67em/1.2 system-ui,sans-serif;color:#765a37}
+.song-page .blank input{width:5.1em;max-width:100%;padding:4px 5px;font:inherit;text-align:center;border:1px solid #b89c67;border-bottom:2px solid #a47c31;border-radius:6px;background:white;min-height:36px;margin:0}
+.song-page .blank input.long{width:6.1em}
+.song-page .blank input.correct{border-color:#477451;background:#e6efe5}
+.song-page .blank input.incorrect{border-color:#a84c3e;background:#f8e6df}
+.mark{font:700 .65em/1 system-ui;color:#8c341e}.blank .mark.good{color:#315d3b}
+.progress-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0;font-size:.9rem;font-weight:700}
+progress{height:9px;flex:1;min-width:110px;accent-color:#a97d30}
+.result{font-weight:700;margin:10px 0 0;min-height:1.5em}
+.song-page .secondary{background:#f8e9cd;color:var(--ink)}
+.song-page .secondary:hover{background:#eed9ae}
+.review-list{padding-left:24px;font-size:.95rem}
+.footer-note{text-align:center;color:#633517;font-weight:700}
+[hidden]{display:none!important}
+@media(max-width:850px){.lyrics-grid{grid-template-columns:1fr}.song-hero svg{width:25%}}
+@media(max-width:480px){.song-box,.verse{padding:10px}.song-hero{padding:16px}.song-hero svg{display:none}.lyrics-grid{--lyric-size:20px}}
+</style></head>
+<body class="student-page song-page">
+<main class="panel" id="unit-access" hidden>
+<a class="brand" href="../index.html">中文学习工作室 · Chinese Learning Lab</a>
+<nav class="course-actions" aria-label="Course navigation"><a class="unit-link" href="chinese4h-unit3.html">← Back to Unit 3</a><a id="signout" href="chinese4h-login.html">Sign out</a></nav>
+<div class="eyebrow">Chinese 4 Honors · Unit 3 · Listening · Q2 Set 1B</div>
+<h1>Fill in Blanks · 听歌填词</h1>
+<div class="song-hero"><div><h2 lang="zh-Hans">买买买，打八折！</h2><p>Shopping &amp; Clothing · Listening Challenge</p></div>
+<svg viewBox="0 0 200 120" aria-hidden="true" fill="none"><path d="M26 37h72l7 70H19z" fill="#e2b253" stroke="#fff8e8" stroke-width="2"/><path d="M43 42V27a19 19 0 0 1 38 0v15" stroke="#fff8e8" stroke-width="4" stroke-linecap="round"/><path d="M113 12h52l24 24-49 49-28-28z" fill="#fff8e8" stroke="#e2b253" stroke-width="2"/><circle cx="153" cy="26" r="5" fill="#24566a"/><path d="M128 63l34-32" stroke="#24566a" stroke-width="3"/><circle cx="132" cy="42" r="6" stroke="#24566a" stroke-width="3"/><circle cx="158" cy="54" r="6" stroke="#24566a" stroke-width="3"/><path d="M66 62v20m0-20 18-6v20" stroke="#102b3d" stroke-width="3" stroke-linecap="round"/><ellipse cx="60" cy="83" rx="8" ry="5" fill="#102b3d"/><ellipse cx="78" cy="77" rx="8" ry="5" fill="#102b3d"/></svg>
+</div>
+<div class="directions"><p><strong>WALT:</strong> Recognize familiar shopping and clothing vocabulary in a song.</p><p><strong>Directions:</strong> Listen to the song. Fill in each numbered blank in simplified Chinese characters. (1 point each · 19 points total)</p></div>
+<section class="song-box" aria-labelledby="audio-title"><h2 id="audio-title">听歌 · Listen to the song</h2>
+<div class="controls"><button id="play" type="button">▶ Play</button><button id="pause" type="button">Pause</button><button id="stop" type="button">Stop</button><button id="restart" type="button">Restart</button><label for="speed">Speed</label><select id="speed"><option value="1">Regular (1×)</option><option value=".8">Slow (0.8×)</option><option value=".6">Very Slow (0.6×)</option></select></div>
+<audio id="song" src="../assets/audio/chinese4h-unit3-shopping-song.mp3" controls preload="metadata" aria-label="今天打折真愉快"></audio>
+<p id="audio-status" class="hint" role="status"></p><div id="local-fallback" hidden><label for="local-audio">Choose the song MP3 from your device</label><input type="file" id="local-audio" accept="audio/*,.mp3"></div>
+<p class="hint">First listen for the general meaning. Listen again to fill in the blanks, then listen a third time to check your work. Sing along with the chorus!</p>
+</section>
+<section class="song-box" aria-labelledby="bank-title"><div class="bank-heading"><h2 id="bank-title">词汇库 · Word Bank</h2><button class="secondary" id="toggle-bank" type="button" aria-expanded="true" aria-controls="word-bank">Hide word bank</button></div><div class="word-bank" id="word-bank" lang="zh-Hans"></div></section>
+<section class="song-box" aria-labelledby="lyrics-title"><div class="lyric-heading"><h2 id="lyrics-title">听歌填词 · Fill in the blanks</h2><div class="controls" aria-label="Lyric font size"><button class="secondary" id="smaller" type="button" aria-label="Decrease font size">A−</button><button class="secondary" id="larger" type="button" aria-label="Increase font size">A+</button></div></div>
+<div class="progress-row"><span id="completion">0 / 19 completed</span><progress id="progress" max="19" value="0" aria-label="Blanks completed"></progress></div>
+<form id="exercise"><div class="lyrics-grid" id="lyrics" lang="zh-Hans"></div>
+<div class="controls" style="margin-top:18px"><button type="submit">Check answers</button><button class="secondary" type="button" id="retry">Try again</button><button class="secondary" type="button" id="reset">Clear all</button><button class="secondary" type="button" id="review" hidden>Review missed answers</button></div>
+<p id="result" class="result" role="status" aria-live="polite"></p><ol id="review-list" class="review-list" hidden></ol></form>
+</section><p class="footer-note" lang="zh-Hans">听一听，写一写，唱一唱！</p>
+</main>
+<script>
+(()=>{
+const bank=["人民币","围巾","试穿","短裤","刷卡","合适","背包","打八折","店员","靴子","要是","戴帽子","美金","外套","一百块钱","袜子","付钱","鞋","打折"];
+const key=[["短裤","duǎn kù","shorts"],["外套","wài tào","jacket / coat"],["戴帽子","dài mào zi","wear a hat"],["背包","bēi bāo","backpack"],["袜子","wà zi","socks"],["靴子","xuē zi","boots"],["围巾","wéi jīn","scarf"],["试穿","shì chuān","try on"],["合适","hé shì","suitable / fits well"],["店员","diàn yuán","store clerk"],["要是","yào shi","if"],["打折","dǎ zhé","offer a discount"],["打八折","dǎ bā zhé","20% off"],["一百块钱","yì bǎi kuài qián","100 yuan (in context)"],["鞋","xié","shoes"],["付钱","fù qián","pay"],["刷卡","shuā kǎ","pay by card"],["人民币","rén mín bì","Chinese currency"],["美金","měi jīn","US dollars"]];
+const sections=[["第一段 · Verse 1",["夏天穿 {1}，","冬天穿 {2}，","出门 {3}，","{4} 不能少。","鞋子、{5} 和 {6}，","还有一条漂亮的 {7}。","红色、蓝色，都很好看，","大一点儿，小一点儿，","我想 {8} 看一看，","哪一件最 {9}？"]],["第二段 · Pre-Chorus",["{10}，店员，你好呀！","这件外套多少钱？","{11} 今天有 {12}，","我就多买一件！"]],["副歌 · Chorus",["买买买，买买买，","今天打折真愉快！","{13}，打八折，","{14} 变八十块！","试穿试穿，合适不合适？","好看好看，我真的喜欢！","买买买，买买买，","开开心心把家回！"]],["第三段 · Verse 2",["我要买 {15}，我要买袜子，","我还想买一双新靴子。","帽子、围巾，还有背包，","这个好看，那个也好！","店员问我：“怎么 {16}？”","我说：“我想 {17}！”","{18}，","还是 {19}？","请问一共多少钱？"]]];
+const q=id=>document.getElementById(id), make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
+const fields=[],marks=[],audio=q("song"),audioStatus=q("audio-status");let localUrl=null,missed=[],checked=false;
+bank.forEach(word=>q("word-bank").append(make("span","",word)));
+q("toggle-bank").onclick=()=>{const b=q("word-bank");b.hidden=!b.hidden;q("toggle-bank").textContent=b.hidden?"Show word bank":"Hide word bank";q("toggle-bank").setAttribute("aria-expanded",String(!b.hidden));};
+let col;
+sections.forEach(([title,lines],si)=>{if(si%2===0){col=make("div","lyric-column");q("lyrics").append(col);}const section=make("section","verse");section.append(make("h3","",title));lines.forEach(line=>{const p=make("p","lyric-line");line.split(/(\{\d+\})/).forEach(part=>{const match=part.match(/^\{(\d+)\}$/);if(!match){p.append(document.createTextNode(part));return;}const n=Number(match[1]),label=make("label","blank"),num=make("span","blank-num",n+"."),input=make("input",n===14?"long":""),mark=make("span","mark");input.type="text";input.id="blank-"+n;input.name="blank-"+n;input.autocomplete="off";input.autocapitalize="off";input.spellcheck=false;input.setAttribute("aria-label","Blank "+n+" of 19");mark.id="mark-"+n;input.setAttribute("aria-describedby",mark.id);label.style.margin="2px";label.append(num,input,mark);p.append(label);fields[n-1]=input;marks[n-1]=mark;});section.append(p);});col.append(section);});
+const normalized=s=>s.normalize("NFC").replace(/\s+/g,"");
+function updateProgress(){const count=fields.filter(f=>normalized(f.value)).length;q("completion").textContent=count+" / 19 completed";q("progress").value=count;}
+function clearFeedback(){fields.forEach((f,i)=>{f.classList.remove("correct","incorrect");f.removeAttribute("aria-invalid");marks[i].textContent="";marks[i].classList.remove("good");});q("result").textContent="";q("review").hidden=true;q("review").textContent="Review missed answers";q("review-list").hidden=true;q("review-list").replaceChildren();checked=false;missed=[];}
+fields.forEach(f=>f.addEventListener("input",()=>{if(checked)clearFeedback();updateProgress();}));
+q("exercise").addEventListener("submit",e=>{e.preventDefault();clearFeedback();let score=0,empty=0;fields.forEach((f,i)=>{const value=normalized(f.value),correct=value===key[i][0];if(correct)score++;else{missed.push(i);if(!value)empty++;}f.classList.add(correct?"correct":"incorrect");f.setAttribute("aria-invalid",String(!correct));marks[i].textContent=correct?"✓":value?"✗":"—";marks[i].classList.toggle("good",correct);});checked=true;q("result").textContent="Score: "+score+" / 19 · "+(score===19?"太棒了！ All correct!":(19-score)+" to review"+(empty?" ("+empty+" blank)":"")+". Listen again and try again.");q("review").hidden=missed.length===0;});
+q("review").onclick=()=>{const list=q("review-list");if(!list.hidden){list.hidden=true;q("review").textContent="Review missed answers";return;}list.replaceChildren();missed.forEach(i=>{const li=make("li","",(i+1)+". "+key[i][0]+" · "+key[i][1]+" · "+key[i][2]);li.lang="en";list.append(li);});list.hidden=false;q("review").textContent="Hide missed answers";};
+q("retry").onclick=()=>{const target=missed.length?fields[missed[0]]:fields.find(f=>!normalized(f.value))||fields[0];clearFeedback();target.focus();};
+q("reset").onclick=()=>{if(fields.some(f=>f.value)&&!confirm("Clear all 19 answers?"))return;fields.forEach(f=>f.value="");clearFeedback();updateProgress();fields[0].focus();};
+let size=23;q("smaller").onclick=()=>{size=Math.max(18,size-2);q("lyrics").style.setProperty("--lyric-size",size+"px");};q("larger").onclick=()=>{size=Math.min(36,size+2);q("lyrics").style.setProperty("--lyric-size",size+"px");};
+function start(){audio.play().catch(()=>{audioStatus.textContent="The song could not play. Check the audio file or choose the MP3 below.";q("local-fallback").hidden=false;});}
+q("play").onclick=start;q("pause").onclick=()=>audio.pause();q("stop").onclick=()=>{audio.pause();if(audio.readyState)audio.currentTime=0;};q("restart").onclick=()=>{if(audio.readyState)audio.currentTime=0;start();};
+q("speed").onchange=()=>{audio.playbackRate=Number(q("speed").value);audio.preservesPitch=true;};
+audio.addEventListener("loadedmetadata",()=>{audioStatus.textContent="";audio.playbackRate=Number(q("speed").value);});
+function showFallback(){audioStatus.textContent="Song audio is not available from the website yet. You can load the original MP3 from your device.";q("local-fallback").hidden=false;}
+audio.addEventListener("error",showFallback);if(audio.error)showFallback();
+q("local-audio").onchange=e=>{const file=e.target.files[0];if(!file)return;audio.pause();if(localUrl)URL.revokeObjectURL(localUrl);localUrl=URL.createObjectURL(file);audio.src=localUrl;audio.load();};
+})();
+</script></body></html>
