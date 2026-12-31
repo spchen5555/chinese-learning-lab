@@ -1,0 +1,73 @@
+name: Generate Rockefeller Center reading audio
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/rockefeller-reading-audio.yml'
+permissions:
+  contents: write
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate audio and alignment
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: |
+          python - <<'PY'
+          import urllib.request, json, base64, pathlib, os, difflib, hashlib
+          tokens = [["11","月","7","日","，","一棵","高","75","英尺","，","重","11","吨","的","挪威云杉","，","已经","在","洛克菲勒中心","了","！"],["接着","放上","5","万多","颗","LED灯","。"],["点灯仪式","会","在","12","月","2","日","晚上","举行","。"],["点灯","之后","，","来自","世界各地","的","游客","们","可以","参观","，","完全","不用钱","。"],["最","热闹","的","时候","，","每天","差不多","有","75","万","人","来","拍照","，","人山人海","。"],["圣诞节","24","小时","灯","都","是","亮着","的","，","跨年夜","从","早上","5","点","到","晚上","9","点","，","灯","也","都","是","亮着","的","。"],["一年一度","在","这么","商业","的","地方","，","有","这么","浪漫","的","传统","，","非常","有意思","。"]]
+          lines = ["".join(row) for row in tokens]
+          # Speak numbers in Mandarin while keeping the source's Arabic digits on screen.
+          number_words={"11":"十一","7":"七","75":"七十五","5":"五","12":"十二","2":"二","24":"二十四","9":"九"}
+          spoken_tokens=[[number_words.get(t,t) for t in row] for row in tokens]
+          passage = "\n".join("".join(row) for row in spoken_tokens)
+          payload = {"text":passage,"model_id":"eleven_turbo_v2_5","language_code":"zh","voice_settings":{"stability":0.80,"similarity_boost":0.85,"style":0.0,"use_speaker_boost":True,"speed":0.75}}
+          request=urllib.request.Request("https://api.elevenlabs.io/v1/text-to-speech/8RCmdqih4CKjJ7Bd3ZxT/with-timestamps?output_format=mp3_44100_128", data=json.dumps(payload,ensure_ascii=False).encode(),headers={"xi-api-key":os.environ["ELEVENLABS_API_KEY"],"Content-Type":"application/json"})
+          with urllib.request.urlopen(request,timeout=120) as res: data=json.load(res)
+          a=data["alignment"]
+          chars=a["characters"]; starts=a["character_start_times_seconds"]; ends=a["character_end_times_seconds"]
+          actual="".join(chars)
+          mapping={}
+          for block in difflib.SequenceMatcher(None,passage,actual,autojunk=False).get_matching_blocks():
+              for i in range(block.size): mapping[block.a+i]=block.b+i
+          if any(i not in mapping for i,c in enumerate(passage) if '\u4e00'<=c<='\u9fff'): raise ValueError("Alignment does not cover all Chinese characters")
+          result=[]; offset=0
+          for row,spoken_row in zip(tokens,spoken_tokens):
+              display_times=[]
+              for token,spoken_token in zip(row,spoken_row):
+                  rr=[[starts[mapping[offset+i]],ends[mapping[offset+i]]] if offset+i in mapping else None for i in range(len(spoken_token))]
+                  if token==spoken_token:
+                      display_times.extend(rr)
+                  else:
+                      covered=[x for x in rr if x]
+                      if not covered: raise ValueError("Unaligned number "+token)
+                      display_times.extend([[covered[0][0],covered[-1][1]] for _ in token])
+                  offset+=len(spoken_token)
+              result.append(display_times)
+              offset+=1
+          if any(len(row)!=len(line) for row,line in zip(result,lines)): raise ValueError("Display alignment length mismatch")
+          out=pathlib.Path("assets/audio/chinese4h/unit3/rockefeller");out.mkdir(parents=True,exist_ok=True)
+          targets = ["洛克菲勒中心","英尺","挪威云杉","点灯仪式","参观","人山人海","跨年夜","商业","浪漫","传统"]
+          for word in targets:
+              for n,line in enumerate(lines):
+                  pos=line.find(word)
+                  while pos>=0:
+                      segment=result[n][pos:pos+len(word)]
+                      if any(x is None for x in segment): raise ValueError("Missing target alignment: "+word)
+                      print(f"{word} sentence {n+1}: {segment[-1][1]-segment[0][0]:.3f}s")
+                      pos=line.find(word,pos+len(word))
+          raw=base64.b64decode(data["audio_base64"])
+          (out/"reading.mp3").write_bytes(raw)
+          (out/"alignment.json").write_text(json.dumps({"lines":lines,"times":result,"version":hashlib.sha256(raw).hexdigest()[:16],"model":"eleven_turbo_v2_5","language":"zh"},ensure_ascii=False),encoding="utf-8")
+          PY
+      - name: Commit generated files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/audio/chinese4h/unit3/rockefeller/
+          git diff --cached --quiet && exit 0
+          git commit -m "Regenerate Rockefeller Center Mandarin-enforced narration and alignment"
+          git pull --rebase origin main
+          git push origin main
