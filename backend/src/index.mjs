@@ -23,15 +23,38 @@ export default {
     try {
       const route = new URL(request.url).pathname;
       const raw = await request.text();
-      if (raw.length > 2048) return reply({error:'Request too large'},413);
+      if (raw.length > (route === '/ap-writing-submit' ? 50000 : 2048)) return reply({error:'Request too large'},413);
       const body = JSON.parse(raw);
       const {code, pin, newPin, label, enabled} = body;
       const course = body.course === undefined ? '4H' : body.course;
       if (course !== '4H' && course !== 'AP') return reply({error:'Unknown course'},400);
       const codePattern = coursePatterns[course];
-      if (route === '/roster' || route === '/issue') {
+      if (route === '/ap-writing-view' || route === '/ap-writing-submit') {
+        if (course !== 'AP') return reply({error:'AP Chinese access required'},403);
+        const token = (request.headers.get('Authorization') || '').replace(/^Bearer /,'');
+        const parts = token.split('.');
+        if (parts.length !== 4 || !codePattern.test(parts[0]) || !/^\d{13}$/.test(parts[1]) || !/^[a-f0-9-]{36}$/.test(parts[2]) || !/^[a-f0-9]{64}$/.test(parts[3]) || Number(parts[1]) < Date.now()) return reply({error:'Please sign in again to access writing.'},401);
+        const student = parts[0];
+        const account = await env.DB.prepare('SELECT verifier FROM roster WHERE code=? AND enabled=1').bind(student).first();
+        if (!account?.verifier) return reply({error:'Student access unavailable'},401);
+        const expected = await mac(env.PIN_SECRET,'ap-session:'+parts.slice(0,3).join('.')+':'+account.verifier);
+        if (!await equal(env.PIN_SECRET,expected,parts[3])) return reply({error:'Please sign in again to access writing.'},401);
+        const activity = 'ap-unit2-email-summer-plan';
+        if (route === '/ap-writing-submit') {
+          if (typeof body.response !== 'string' || body.response.length > 5000 || !['manual','left-page'].includes(body.reason)) return reply({error:'Invalid response'},400);
+          await env.DB.prepare('INSERT OR IGNORE INTO ap_writing_submissions (code,activity,response,submitted_at,reason) VALUES (?,?,?,?,?)').bind(student,activity,body.response,new Date().toISOString(),body.reason).run();
+        }
+        const submission = await env.DB.prepare('SELECT response,submitted_at,reason FROM ap_writing_submissions WHERE code=? AND activity=?').bind(student,activity).first();
+        return reply({submission:submission || null});
+      }
+      if (route === '/roster' || route === '/issue' || route === '/ap-writing-teacher') {
         const supplied = request.headers.get('Authorization') || '';
         if (!await equal(env.PIN_SECRET,supplied,'Bearer '+env.TEACHER_SECRET)) return reply({error:'Teacher access required'},401);
+        if (route === '/ap-writing-teacher') {
+          if (course !== 'AP') return reply({error:'AP Chinese access required'},403);
+          const {results} = await env.DB.prepare("SELECT s.code,r.label,s.response,s.submitted_at,s.reason FROM ap_writing_submissions s JOIN roster r ON r.code=s.code WHERE s.activity=? AND s.code LIKE 'AP-%' ORDER BY s.code").bind('ap-unit2-email-summer-plan').all();
+          return reply({submissions:results});
+        }
         if (route === '/roster') {
           const {results} = await env.DB.prepare('SELECT code, label, enabled, last_sign_in, sign_in_count FROM roster WHERE code LIKE ? ORDER BY code').bind(course+'-%').all();
           return reply({roster:results});
@@ -54,7 +77,13 @@ export default {
         return changed ? reply({ok:true}) : reply({error:'PIN changed elsewhere. Please try again.'},409);
       }
       const logged = await env.DB.prepare('UPDATE roster SET attempts=0,last_sign_in=?,sign_in_count=sign_in_count+1 WHERE code=? AND enabled=1 AND verifier=? RETURNING code').bind(new Date(now).toISOString(),code,candidate).first();
-      return logged ? reply({ok:true}) : reply({error:'Account changed. Please try again.'},409);
+      if (!logged) return reply({error:'Account changed. Please try again.'},409);
+      if (course === 'AP') {
+        const payload = code+'.'+(now+86400000)+'.'+crypto.randomUUID();
+        const signature = await mac(env.PIN_SECRET,'ap-session:'+payload+':'+candidate);
+        return reply({ok:true,token:payload+'.'+signature});
+      }
+      return reply({ok:true});
     } catch {
       return reply({error:'Request could not be completed. Please try again.'},500);
     }

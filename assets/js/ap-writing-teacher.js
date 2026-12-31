@@ -1,0 +1,7 @@
+document.getElementById('teacher-form').addEventListener('submit',async e=>{
+ e.preventDefault();const key=document.getElementById('key'),message=document.getElementById('message'),results=document.getElementById('results');results.replaceChildren();message.textContent='Loading…';
+ try{const res=await fetch(new URL('/ap-writing-teacher',window.CLL_CONFIG.apiUrl),{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key.value},body:JSON.stringify({course:'AP'})});const data=await res.json();if(!res.ok)throw Error(data.error||'Unable to load submissions.');
+ message.textContent=data.submissions.length+' submissions';
+ for(const row of data.submissions){const section=document.createElement('section'),h=document.createElement('h2'),meta=document.createElement('p'),body=document.createElement('p');h.textContent=row.code+(row.label?' — '+row.label:'');meta.textContent=new Date(row.submitted_at).toLocaleString()+(row.reason==='left-page'?' · Left page':' · Submitted');body.lang='zh-Hans';body.style.whiteSpace='pre-wrap';body.style.overflowWrap='anywhere';body.textContent=row.response;section.style.borderTop='1px solid var(--line)';section.append(h,meta,body);results.append(section);}
+ }catch(err){message.textContent=err.message;}finally{key.value='';}
+});

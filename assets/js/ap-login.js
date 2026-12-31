@@ -4,7 +4,7 @@ const access = document.querySelector('#unit-access');
 if (access) {
   if (sessionStorage.getItem('cll:ap:course') !== 'signed-in') location.replace('ap-login.html');
   else access.hidden = false;
-  document.querySelector('#signout').addEventListener('click', () => sessionStorage.removeItem('cll:ap:course'));
+  document.querySelector('#signout').addEventListener('click', () => {sessionStorage.removeItem('cll:ap:course');sessionStorage.removeItem('cll:ap:token');});
 }
 const value = id => document.getElementById(id).value;
 async function request(route, data, secret) {
@@ -32,7 +32,9 @@ function handle(id, action) {
 }
 const studentCode = id => value(id).trim().toUpperCase();
 handle('login', async () => {
-  await request('/sign-in',{code:studentCode('code'),pin:value('pin')});
+  const result = await request('/sign-in',{code:studentCode('code'),pin:value('pin')});
+  if (result.token) sessionStorage.setItem('cll:ap:token',result.token);
+  else sessionStorage.removeItem('cll:ap:token');
   sessionStorage.setItem('cll:ap:course','signed-in');
   location.assign('ap.html');
 });

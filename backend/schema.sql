@@ -8,3 +8,11 @@ INSERT OR IGNORE INTO roster(code) SELECT printf('4H-%02d',n) FROM slots;
 -- Add 20 disabled AP slots without altering existing Chinese 4 Honors students.
 WITH RECURSIVE slots(n) AS (VALUES (1) UNION ALL SELECT n+1 FROM slots WHERE n<20)
 INSERT OR IGNORE INTO roster(code) SELECT printf('AP-%02d',n) FROM slots;
+CREATE TABLE IF NOT EXISTS ap_writing_submissions (
+  code TEXT NOT NULL REFERENCES roster(code),
+  activity TEXT NOT NULL,
+  response TEXT NOT NULL,
+  submitted_at TEXT NOT NULL,
+  reason TEXT NOT NULL CHECK (reason IN ('manual','left-page')),
+  PRIMARY KEY(code,activity)
+);
