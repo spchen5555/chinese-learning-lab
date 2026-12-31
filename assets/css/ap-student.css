@@ -1,0 +1,23 @@
+/* AP Chinese: reuse the approved homepage artwork and shared student layout. */
+.student-page.ap-course {
+  --ink:#30213b; --navy:#402d52; --gold:#d8b565; --line:#cbb582; --paper:#fff8ea; --red:#843e38;
+  background:radial-gradient(ellipse at top,#675373,#30213b 75%);
+}
+.ap-course .brand {color:#633517}
+.ap-course a {color:#4a3565}
+.ap-course :is(button,.unit-link):hover {background:#614875}
+.ap-course .course-art {position:relative;overflow:hidden;background-position:50% 38%;background-size:cover}
+.ap-course:not(.login-page) .course-art::after {
+  content:"";position:absolute;inset:0 0 0 auto;width:clamp(100px,23%,210px);
+  background:var(--art) right 79% / 500% auto no-repeat;
+  border-left:1px solid var(--line);
+}
+.ap-course.login-page .course-art {background-position:right 72%;background-size:500% auto}
+.ap-course .ap-unit-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:15px}
+.ap-course .ap-unit-grid .unit-link {min-width:0;margin:0;display:block}
+.ap-course.roster-page #roster-entries {display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.ap-course.roster-page #roster-entries form {border:1px solid var(--line);border-radius:10px;padding:16px;background:#fffaf0}
+.ap-course.roster-page input[type=checkbox] {width:auto;margin-left:12px;accent-color:var(--navy)}
+@media(max-width:720px){.ap-course .ap-unit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ap-course.roster-page #roster-entries{grid-template-columns:1fr}}
+@media(max-width:400px){.ap-course .ap-unit-grid{grid-template-columns:1fr}}
+@media(min-width:820px){.ap-course.login-page .course-art{background-size:500% auto;background-position:right 74%}}

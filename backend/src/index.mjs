@@ -1,5 +1,5 @@
 const origin = 'https://spchen5555.github.io';
-const codePattern = /^4H-(0[1-9]|1[0-9]|20)$/;
+const coursePatterns = {'4H': /^4H-(0[1-9]|1[0-9]|20)$/, 'AP': /^AP-(0[1-9]|1[0-9]|20)$/};
 const pinPattern = /^[0-9]{6}$/;
 const encoder = new TextEncoder();
 const hex = bytes => Array.from(new Uint8Array(bytes), x => x.toString(16).padStart(2, '0')).join('');
@@ -26,11 +26,14 @@ export default {
       if (raw.length > 2048) return reply({error:'Request too large'},413);
       const body = JSON.parse(raw);
       const {code, pin, newPin, label, enabled} = body;
+      const course = body.course === undefined ? '4H' : body.course;
+      if (course !== '4H' && course !== 'AP') return reply({error:'Unknown course'},400);
+      const codePattern = coursePatterns[course];
       if (route === '/roster' || route === '/issue') {
         const supplied = request.headers.get('Authorization') || '';
         if (!await equal(env.PIN_SECRET,supplied,'Bearer '+env.TEACHER_SECRET)) return reply({error:'Teacher access required'},401);
         if (route === '/roster') {
-          const {results} = await env.DB.prepare('SELECT code, label, enabled, last_sign_in, sign_in_count FROM roster ORDER BY code').all();
+          const {results} = await env.DB.prepare('SELECT code, label, enabled, last_sign_in, sign_in_count FROM roster WHERE code LIKE ? ORDER BY code').bind(course+'-%').all();
           return reply({roster:results});
         }
         if (typeof code !== 'string' || !codePattern.test(code) || typeof label !== 'string' || label.length > 60 || typeof enabled !== 'boolean' || (pin !== '' && (typeof pin !== 'string' || !pinPattern.test(pin)))) return reply({error:'Check the roster fields'},400);
