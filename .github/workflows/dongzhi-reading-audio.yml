@@ -1,0 +1,55 @@
+name: Generate Dongzhi reading audio
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/dongzhi-reading-audio.yml'
+permissions:
+  contents: write
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate audio and alignment
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: |
+          python - <<'PY'
+          import urllib.request, json, base64, pathlib, os, difflib
+          lines = [
+            "冬至是冬天的第四个节气，一般在国历十二月二十一日到二十三日左右。",
+            "冬至这一天，白天最短，夜晚最长。",
+            "冬至以后，虽然天气还是很冷，但是白天会越来越长，夜晚会越来越短。",
+            "冬至也是中国的一个传统节日。",
+            "在中国北方，人们有吃饺子的习俗；在中国南方，很多人喜欢吃汤圆。",
+            "汤圆圆圆的，代表一家人团团圆圆。"
+          ]
+          passage = "\n".join(lines)
+          payload = {"text":passage,"model_id":"eleven_multilingual_v2","voice_settings":{"stability":0.75,"similarity_boost":0.85,"style":0.0,"use_speaker_boost":True}}
+          request=urllib.request.Request("https://api.elevenlabs.io/v1/text-to-speech/8RCmdqih4CKjJ7Bd3ZxT/with-timestamps?output_format=mp3_44100_128", data=json.dumps(payload,ensure_ascii=False).encode(),headers={"xi-api-key":os.environ["ELEVENLABS_API_KEY"],"Content-Type":"application/json"})
+          with urllib.request.urlopen(request,timeout=120) as res: data=json.load(res)
+          a=data["alignment"]
+          chars=a["characters"]; starts=a["character_start_times_seconds"]; ends=a["character_end_times_seconds"]
+          actual="".join(chars)
+          mapping={}
+          for block in difflib.SequenceMatcher(None,passage,actual,autojunk=False).get_matching_blocks():
+              for i in range(block.size): mapping[block.a+i]=block.b+i
+          if any(i not in mapping for i,c in enumerate(passage) if '\u4e00'<=c<='\u9fff'): raise ValueError("Alignment does not cover all Chinese characters")
+          result=[]; offset=0
+          for line in lines:
+              result.append([ [starts[mapping[offset+i]],ends[mapping[offset+i]]] if offset+i in mapping else None for i in range(len(line)) ])
+              offset+=len(line)+1
+          out=pathlib.Path("assets/audio/chinese4h/unit3/dongzhi");out.mkdir(parents=True,exist_ok=True)
+          (out/"reading.mp3").write_bytes(base64.b64decode(data["audio_base64"]))
+          (out/"alignment.json").write_text(json.dumps({"lines":lines,"times":result},ensure_ascii=False),encoding="utf-8")
+          PY
+      - name: Commit generated files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/audio/chinese4h/unit3/dongzhi/
+          git diff --cached --quiet && exit 0
+          git commit -m "Add Dongzhi Ladaisy audio and word alignment"
+          git pull --rebase origin main
+          git push origin main
