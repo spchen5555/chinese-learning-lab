@@ -27,10 +27,11 @@ jobs:
           lines=["".join(row) for row in tokens]
           numbers={"11":"十一","7":"七","75":"七十五","5":"五","12":"十二","2":"二","24":"二十四","9":"九"}
           voice="8RCmdqih4CKjJ7Bd3ZxT"
-          model="eleven_multilingual_v2"
+          model="eleven_flash_v2_5"
           rate=44100
-          targets={"感恩节游行":1.50,"往南走":0.95,"第七十七街":1.50,"第五十九街":1.50,"路口":0.60,"往左拐":0.95,"往前走":0.95,"第六大道":1.20,"往右拐":0.95,"结束":0.60,"打算":0.60,"或者":0.60,"一年一度":1.20}
-          target_rate=3.25
+          targets={"今年":0.58,"纽约市":0.85,"感恩节":0.95,"感恩节游行":1.55,"第七十七街":1.60,"开始":0.60,"往南走":0.95,"然后":0.60,"第五十九街":1.60,"路口":0.60,"往左拐":0.95,"往前走":0.95,"第六大道":1.25,"往右拐":0.95,"最后":0.60,"结束":0.65,"打算":0.60,"纽约":0.60,"或者":0.60,"在家":0.60,"一年一度":1.30}
+          target_rate=3.10
+          tone_screen=[]
           pace_stats=[]
           out=pathlib.Path("assets/audio/chinese4h/unit3/thanksgiving")
           out.mkdir(parents=True,exist_ok=True)
@@ -42,15 +43,76 @@ jobs:
           def pcm_bytes(a):
               if sys.byteorder!="little":a.byteswap()
               return a.tobytes()
+          # Acoustic screening is a relative candidate-selection heuristic, not a guarantee of lexical tone.
+          # Use pitch trends for unambiguous first/second/fourth tones; third-tone sandhi is left to connected speech.
+          tone_checks=[{"七":1,"恩":1,"节":2,"感":3,"始":3},{"先":1,"往":3,"南":2},{"九":3,"街":1,"路":4,"左":2,"前":2},{"右":4,"六":4,"南":2},{"最":4,"后":4,"结":2,"束":4},{"约":1,"或":4,"年":2,"度":4,"恩":1,"节":2}]
+          def contour_score(samples,a,b,tone):
+              # 8.82 kHz downsample, normalized autocorrelation over 35 ms frames.
+              pitches=[];step=5;sr=rate/step;win=round(sr*.035)
+              for frac in (.20,.32,.44,.56,.68,.80):
+                  mid=round((a+(b-a)*frac)*rate)
+                  left=mid-(win*step)//2
+                  if left<0 or left+win*step>len(samples):continue
+                  x=[float(v) for v in samples[left:left+win*step:step]]
+                  mu=sum(x)/len(x);x=[v-mu for v in x]
+                  energy=sum(v*v for v in x)/len(x)
+                  if energy<10000:continue
+                  scores=[]
+                  for lag in range(round(sr/440),round(sr/110)+1):
+                      aa=x[:-lag];bb=x[lag:]
+                      den=math.sqrt(sum(v*v for v in aa)*sum(v*v for v in bb))
+                      scores.append((sum(u*v for u,v in zip(aa,bb))/den if den else 0,lag))
+                  best=max(v for v,_ in scores)
+                  if best<.65:continue
+                  peaks=[(v,l) for k,(v,l) in enumerate(scores) if 0<k<len(scores)-1 and v>=scores[k-1][0] and v>=scores[k+1][0] and v>=best-.05]
+                  lag=min(l for _,l in peaks) if peaks else max(scores)[1]
+                  pitches.append(sr/lag)
+              if len(pitches)<4:return None
+              logs=[12*math.log2(p) for p in pitches]
+              change=sum(logs[-2:])/2-sum(logs[:2])/2
+              if tone==1:return -abs(change)*.35
+              if tone==2:return max(-4,min(4,change))*.55
+              if tone==4:return max(-4,min(4,-change))*.55
+              # Low/third tones are context dependent; do not penalize natural sandhi.
+              return None
+          def candidate_score(data,text,n):
+              a=data["alignment"];actual="".join(a["characters"])
+              starts=a["character_start_times_seconds"];ends=a["character_end_times_seconds"]
+              mapping={}
+              for block in difflib.SequenceMatcher(None,text,actual,autojunk=False).get_matching_blocks():
+                  for j in range(block.size):mapping[block.a+j]=block.b+j
+              if any(i not in mapping for i,c in enumerate(text) if "\u4e00"<=c<="\u9fff"):return -1e6,0
+              raw=base64.b64decode(data["audio_base64"])
+              pcm=subprocess.check_output(["ffmpeg","-v","error","-i","-","-f","s16le","-ac","1","-ar",str(rate),"-"],input=raw)
+              samples=pcm_array(pcm)
+              values=[]
+              for i,c in enumerate(text):
+                  tone=tone_checks[n].get(c)
+                  if tone and i in mapping:
+                      j=mapping[i];v=contour_score(samples,starts[j],ends[j],tone)
+                      if v is not None:values.append(v)
+              return (sum(values)/len(values) if values else 0.0),len(values)
           for n,row in enumerate(tokens):
               # Keep the English proper name on screen and in speech; standard ASCII apostrophe for synthesis.
               spoken_row=[t.replace("Macy’s","Macy's") for t in row]
+              # Small phrase boundaries encourage clear directional phrases, not isolated syllables.
+              breaks={0:{"感恩节游行"},2:{"路口"},3:{"第六大道"},5:{"纽约"}}
+              spoken_row=[t+"，" if d in breaks.get(n,set()) else t for d,t in zip(row,spoken_row)]
               text="".join(spoken_row)
-              payload={"text":text,"model_id":model,"voice_settings":{"stability":0.82,"similarity_boost":0.90,"style":0.0,"use_speaker_boost":True,"speed":0.82}}
+              payload={"text":text,"model_id":model,"language_code":"zh","voice_settings":{"stability":0.72,"similarity_boost":0.90,"style":0.0,"use_speaker_boost":True,"speed":0.76}}
               if n:payload["previous_text"]=lines[n-1]
               if n+1<len(lines):payload["next_text"]=lines[n+1]
-              req=urllib.request.Request("https://api.elevenlabs.io/v1/text-to-speech/"+voice+"/with-timestamps?output_format=mp3_44100_128",data=json.dumps(payload,ensure_ascii=False).encode(),headers={"xi-api-key":os.environ["ELEVENLABS_API_KEY"],"Content-Type":"application/json"})
-              with urllib.request.urlopen(req,timeout=120) as res: data=json.load(res)
+              candidates=[]
+              for trial in range(2):
+                  payload["seed"]=20261231+n*10+trial
+                  req=urllib.request.Request("https://api.elevenlabs.io/v1/text-to-speech/"+voice+"/with-timestamps?output_format=mp3_44100_128",data=json.dumps(payload,ensure_ascii=False).encode(),headers={"xi-api-key":os.environ["ELEVENLABS_API_KEY"],"Content-Type":"application/json"})
+                  with urllib.request.urlopen(req,timeout=120) as res: data=json.load(res)
+                  score,coverage=candidate_score(data,text,n)
+                  candidates.append((score,coverage,trial,data))
+              score,coverage,trial,data=max(candidates,key=lambda x:(x[0] if x[1]>0 else -0.5,x[1]))
+              if score<=-1e6:raise ValueError("No aligned candidate")
+              diagnostic={"sentence":n+1,"selected_trial":trial,"pitch_samples":coverage,"candidate_scores":[{"score":round(c[0],3),"coverage":c[1]} for c in candidates]}
+              tone_screen.append(diagnostic);print(json.dumps(diagnostic))
               a=data["alignment"]
               starts=a["character_start_times_seconds"]; ends=a["character_end_times_seconds"]
               actual="".join(a["characters"])
@@ -61,8 +123,9 @@ jobs:
               times=[];offset=0
               for display,spoken in zip(row,spoken_row):
                   rr=[[starts[mapping[offset+i]],ends[mapping[offset+i]]] if offset+i in mapping else None for i in range(len(spoken))]
-                  if len(display)!=len(spoken):raise ValueError("Token alignment length mismatch")
-                  times.extend(rr)
+                  if spoken==display+"，":times.extend(rr[:len(display)])
+                  elif len(display)==len(spoken):times.extend(rr)
+                  else:raise ValueError("Token alignment length mismatch")
                   offset+=len(spoken)
               if len(times)!=len(lines[n]):raise ValueError("Alignment length mismatch")
               raw=base64.b64decode(data["audio_base64"])
@@ -85,7 +148,7 @@ jobs:
                       stretch=max(stretch,minimum/duration)
                       pos=lines[n].find(word,pos+len(word))
               # Limit extra slowing for target words, so one sentence cannot become disproportionately slow.
-              stretch=max(0.70,min(1.45,pace_stretch*1.08,stretch))
+              stretch=max(0.70,min(1.45,pace_stretch*1.06,stretch))
               scale=1.0
               if abs(stretch-1)>0.025:
                   prev=len(pcm)
@@ -128,7 +191,7 @@ jobs:
                       pos=line.find(word,pos+len(word))
           subprocess.run(["ffmpeg","-v","error","-y","-f","s16le","-ar",str(rate),"-ac","1","-i","-","-codec:a","libmp3lame","-b:a","128k",str(out/"reading.mp3")],input=assembled,check=True)
           raw=(out/"reading.mp3").read_bytes()
-          (out/"alignment.json").write_text(json.dumps({"lines":lines,"times":result,"version":hashlib.sha256(raw).hexdigest()[:16],"model":model,"language":"zh","voice_id":voice,"sentence_bounds":sentence_bounds,"level_stats":stats,"pace_stats":pace_stats,"target_syllables_per_second":target_rate},ensure_ascii=False),encoding="utf-8")
+          (out/"alignment.json").write_text(json.dumps({"lines":lines,"times":result,"version":hashlib.sha256(raw).hexdigest()[:16],"model":model,"language":"zh","voice_id":voice,"sentence_bounds":sentence_bounds,"level_stats":stats,"pace_stats":pace_stats,"target_syllables_per_second":target_rate,"tone_screen":tone_screen},ensure_ascii=False),encoding="utf-8")
           PY
       - name: Commit generated files
         run: |
@@ -136,6 +199,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add assets/audio/chinese4h/unit3/thanksgiving/
           git diff --cached --quiet && exit 0
-          git commit -m "Generate Thanksgiving parade Ladaisy narration with normalized pace, volume and aligned text"
+          git commit -m "Refine Thanksgiving parade narration with Mandarin model and acoustic candidate screening"
           git pull --rebase origin main
           git push origin main
